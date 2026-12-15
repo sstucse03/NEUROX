@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>neurox · cse-03</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Cinzel:wght@600;800&family=Share+Tech+Mono&display=swap">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #08060e;
+      --win: #100c1b;
+      --win-2: #17112b;
+      --bar: #1c1436;
+      --neon: #b44dff;
+      --neon-hi: #d9a6ff;
+      --cosmic: #5b2a9e;
+      --blue: #1d4fd8;
+      --ice: #7dd3fc;
+      --crimson: #e11d48;
+      --ink: #efe9ff;
+      --ink-dim: #a39acb;
+      --edge: rgba(180, 77, 255, .42);
+      --edge-soft: rgba(180, 77, 255, .16);
+      --ease: cubic-bezier(.2, .7, .2, 1);
+      color-scheme: dark;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: 'Barlow', system-ui, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 60% 45% at 88% -6%, rgba(29, 79, 216, .2), transparent 70%),
+        radial-gradient(ellipse 55% 50% at -4% 18%, rgba(91, 42, 158, .26), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 95% 100%, rgba(225, 29, 72, .12), transparent 70%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='rgba(180,77,255,0.15)' stroke-width='1.1'%3E%3Cpath d='M0 46H64L84 66H150L172 44H220'/%3E%3Cpath d='M130 0V34L150 54V112L128 134V220'/%3E%3Cpath d='M0 176H48L70 154V122L92 100H160L180 120V220'/%3E%3Cpath d='M30 0V22L10 42V70'/%3E%3Cpath d='M186 0V18L204 36V64'/%3E%3C/g%3E%3Cg fill='rgba(125,211,252,0.35)'%3E%3Ccircle cx='64' cy='46' r='2'/%3E%3Ccircle cx='150' cy='66' r='2'/%3E%3Ccircle cx='128' cy='134' r='2'/%3E%3Ccircle cx='92' cy='100' r='2'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: auto, auto, auto, 220px 220px;
+      animation: circuit-drift 48s linear infinite;
+      overflow-x: hidden;
+    }
+    @keyframes circuit-drift { to { background-position: 0 0, 0 0, 0 0, 220px 220px; } }
+    body::after {
+      content: "";
+      position: fixed; left: 0; top: -140px; width: 100%; height: 140px;
+      background: linear-gradient(to bottom, transparent, rgba(180, 77, 255, .06), transparent);
+      pointer-events: none; z-index: 30;
+      animation: scanline 10s linear infinite;
+    }
+    @keyframes scanline { to { top: 100vh; } }
+
+    a { color: var(--ice); }
+    :focus-visible { outline: 2px solid var(--ice); outline-offset: 3px; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+    /* ---------- Desktop ---------- */
+    .desktop {
+      position: relative;
+      min-height: calc(100vh - 56px);
+      padding: 56px 16px 90px;
+      display: flex; flex-direction: column; gap: 22px;
+    }
+    .brand-line {
+      position: absolute; top: 14px; left: 0; right: 0; text-align: center;
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .32em;
+      color: var(--neon-hi); text-shadow: 0 0 12px rgba(180, 77, 255, .6);
+      animation: flicker 7s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes flicker { 0%, 88%, 92%, 100% { opacity: 1; } 90%, 94% { opacity: .55; } }
+
+    /* floating neon sparks, decoration only */
+    .spark {
+      position: absolute; width: 14px; height: 14px; pointer-events: none;
+      color: var(--ice); opacity: .55;
+      animation: bob 9s ease-in-out infinite alternate;
+    }
+    .spark::before, .spark::after { content: ""; position: absolute; background: currentColor; }
+    .spark::before { left: 6px; top: 0; width: 2px; height: 14px; }
+    .spark::after { top: 6px; left: 0; height: 2px; width: 14px; }
+    @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-12px); } }
+
+    /* ---------- Desktop icons ---------- */
+    .icons {
+      display: grid;
+      grid-template-columns: repeat(2, 98px);
+      gap: 10px 8px;
+      align-content: start;
+    }
+    .icon {
+      position: relative;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 8px 4px;
+      text-decoration: none; color: var(--ink);
+      border: 1px solid transparent;
+      transition: background .25s var(--ease), border-color .25s var(--ease);
+      --c: var(--neon);
+      animation: rise .6s var(--ease) both;
+      animation-delay: calc(var(--i, 0) * 45ms);
+    }
+    .icon:nth-child(3n+2) { --c: var(--ice); }
+    .icon:nth-child(3n)   { --c: var(--crimson); }
+    .icon:hover, .icon:focus-visible { background: rgba(180, 77, 255, .1); border-color: var(--edge); outline: none; }
+    .icon .glyph {
+      width: 52px; height: 52px; display: grid; place-items: center;
+      border: 1px solid var(--c);
+      background: linear-gradient(160deg, rgba(180,77,255,.14), rgba(29,79,216,.08));
+      box-shadow: 0 0 14px color-mix(in srgb, var(--c) 28%, transparent);
+    }
+    .icon .glyph svg { width: 26px; height: 26px; stroke: var(--c); fill: none; stroke-width: 1.6; }
+    .icon .label { font-size: 13px; font-weight: 600; text-align: center; line-height: 1.15; }
+    .icon .new {
+      position: absolute; top: 2px; right: 6px;
+      font-family: 'Share Tech Mono', monospace; font-size: 9px; letter-spacing: .08em;
+      background: var(--crimson); color: var(--ink); padding: 1px 4px;
+    }
+    .icon .arrow {
+      position: absolute; left: 22px; bottom: 36px;
+      width: 9px; height: 9px; border: 1px solid var(--ice); background: var(--bg);
+    }
+
+    /* ---------- Windows ---------- */
+    .window {
+      position: relative;
+      background: linear-gradient(180deg, var(--win-2), var(--win) 60%);
+      border: 1px solid var(--edge);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, .45), 0 0 26px rgba(180, 77, 255, .08);
+      animation: rise .7s var(--ease) both;
+    }
+    .window.hidden { display: none; }
+    .window.maxed { position: fixed !important; inset: 0 0 56px 0; width: auto !important; height: auto !important; margin: 0; z-index: 40; transform: none !important; translate: none !important; }
+    .window.maxed .win-body, .window.maxed .shell-body { overflow: auto; }
+    @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+
+    .titlebar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px 8px 12px;
+      background: linear-gradient(90deg, var(--bar), rgba(28, 20, 54, .4));
+      border-bottom: 1px solid var(--edge-soft);
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em;
+      color: var(--ink-dim);
+      cursor: grab; user-select: none;
+    }
+    .titlebar:active { cursor: grabbing; }
+    .titlebar .title { color: var(--neon-hi); }
+    .titlebar .spacer { flex: 1; }
+    .wbtns { display: inline-flex; gap: 6px; }
+    .wbtns button {
+      width: 18px; height: 16px; border: 1px solid var(--edge);
+      font-size: 10px; line-height: 14px; color: var(--ink-dim);
+      transition: background .2s, color .2s;
+    }
+    .wbtns button:hover { background: rgba(180, 77, 255, .2); color: var(--ink); }
+    .wbtns .close:hover { background: var(--crimson); border-color: var(--crimson); color: var(--ink); }
+    .win-body { padding: 18px 20px 20px; }
+
+    /* hero card */
+    .card-head {
+      display: flex; align-items: center; gap: 10px;
+      padding: 16px 18px 6px;
+    }
+    .badge {
+      font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: .14em;
+      padding: 2px 7px; color: var(--bg); background: var(--ice); text-transform: uppercase;
+    }
+    .hero-title {
+      font-family: 'Cinzel', Georgia, serif; font-weight: 800;
+      font-size: 42px; line-height: 1; letter-spacing: .05em; margin-top: 8px;
+      background: linear-gradient(100deg, var(--neon-hi), var(--neon) 50%, var(--blue));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: flicker 7s ease-in-out infinite;
+    }
+    .hero-sub { font-family: 'Share Tech Mono', monospace; font-size: 13px; letter-spacing: .22em; color: var(--ink); margin-top: 6px; }
+    .lead { margin-top: 12px; font-size: 14.5px; line-height: 1.6; color: var(--ink-dim); }
+    .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+    .quick a {
+      display: block; padding: 9px 10px; text-align: center; text-decoration: none;
+      border: 1px solid var(--edge-soft); color: var(--ink);
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
+      transition: border-color .2s, color .2s, background .2s;
+    }
+    .quick a:hover { border-color: var(--ice); color: var(--ice); background: rgba(125, 211, 252, .06); }
+
+    /* shell */
+    .shell-body {
+      height: 260px; overflow-y: auto;
+      padding: 12px 14px 6px;
+      font-family: 'Share Tech Mono', monospace; font-size: 12.5px; line-height: 1.65;
+      color: var(--ink-dim); background: rgba(6, 4, 12, .75);
+    }
+    .shell-body .line { white-space: pre-wrap; word-break: break-word; }
+    .ps { color: var(--ice); }
+    .ok { color: var(--neon-hi); }
+    .err { color: var(--crimson); }
+    .shell-input-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 0 14px 12px; background: rgba(6, 4, 12, .75);
+      font-family: 'Share Tech Mono', monospace; font-size: 12.5px;
+    }
+    .shell-input {
+      flex: 1; min-width: 0; background: transparent; border: 0; outline: none;
+      font: inherit; color: var(--ink); caret-color: var(--ice);
+    }
+
+    /* notices */
+    .file-head, .file-row { display: grid; grid-template-columns: 96px 1fr 76px; gap: 12px; align-items: center; padding: 11px 16px; }
+    .file-head { font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); border-bottom: 1px solid var(--edge-soft); }
+    .file-row { border-bottom: 1px solid var(--edge-soft); transition: background .25s var(--ease); }
+    .file-row:last-child { border-bottom: none; }
+    .file-row:hover { background: rgba(180, 77, 255, .06); }
+    .date { font-family: 'Share Tech Mono', monospace; font-size: 13px; color: var(--neon-hi); }
+    .file-title { font-weight: 600; font-size: 15px; color: var(--ink); }
+    .file-body { font-size: 13px; color: var(--ink-dim); margin-top: 2px; line-height: 1.45; }
+    .tag { justify-self: end; font-family: 'Share Tech Mono', monospace; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; padding: 2px 7px; border: 1px solid currentColor; }
+    .tag.urgent { color: var(--crimson); background: rgba(225, 29, 72, .1); }
+    .tag.exam { color: var(--neon-hi); }
+
+    /* about */
+    .about p { font-size: 14.5px; line-height: 1.65; color: var(--ink-dim); }
+    .about p + p { margin-top: 10px; }
+    .hl { color: var(--ink); }
+    .note { margin-top: 14px; padding: 12px 14px; background: rgba(180, 77, 255, .1); border: 1px dashed var(--edge); font-family: 'Share Tech Mono', monospace; font-size: 12px; line-height: 1.55; }
+    .note b { color: var(--crimson); font-weight: 400; }
+
+    /* ---------- Start menu ---------- */
+    .start-menu {
+      position: fixed; left: 8px; bottom: 58px; z-index: 35;
+      width: min(290px, calc(100vw - 16px));
+      background: linear-gradient(180deg, var(--win-2), var(--win));
+      border: 1px solid var(--edge);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, .6), 0 0 26px rgba(180, 77, 255, .18);
+      padding: 8px 0;
+      animation: rise .25s var(--ease) both;
+    }
+    .start-menu.hidden { display: none; }
+    .start-menu .head { padding: 8px 14px 10px; border-bottom: 1px solid var(--edge-soft); font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .16em; color: var(--neon-hi); }
+    .start-menu button, .start-menu a {
+      display: flex; width: 100%; align-items: center; gap: 12px;
+      padding: 9px 14px; text-align: left; text-decoration: none; color: var(--ink); font-size: 14px;
+      transition: background .2s, color .2s;
+    }
+    .start-menu button:hover, .start-menu a:hover { background: rgba(180, 77, 255, .12); color: var(--ice); }
+    .start-menu .dot { width: 8px; height: 8px; background: var(--c, var(--neon)); box-shadow: 0 0 8px var(--c, var(--neon)); flex: none; }
+    .start-menu .sep { height: 1px; background: var(--edge-soft); margin: 6px 0; }
+
+    /* ---------- Taskbar ---------- */
+    .taskbar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; height: calc(56px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+      display: flex; align-items: center; gap: 8px;
+      padding: 0 10px;
+      background: rgba(10, 7, 18, .92);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--edge);
+      font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .1em;
+      overflow-x: auto;
+    }
+    .start-btn {
+      flex: none; padding: 7px 16px;
+      background: linear-gradient(90deg, var(--neon), var(--blue));
+      color: var(--bg); letter-spacing: .18em;
+      box-shadow: 0 0 14px rgba(180, 77, 255, .5);
+    }
+    .tb-sep { width: 1px; height: 26px; background: var(--edge-soft); flex: none; }
+    .tb-link {
+      flex: none; padding: 6px 10px; text-decoration: none;
+      color: var(--ink-dim); border: 1px solid transparent;
+      transition: color .2s, border-color .2s, background .2s;
+    }
+    .tb-link:hover { color: var(--ice); border-color: var(--edge-soft); }
+    .tb-task {
+      flex: none; padding: 6px 12px;
+      border: 1px solid var(--edge-soft); color: var(--ink-dim);
+      transition: color .2s, border-color .2s, background .2s;
+    }
+    .tb-task:hover { color: var(--ice); border-color: var(--ice); }
+    .tb-task.on { color: var(--bg); background: var(--ice); border-color: var(--ice); }
+    .tb-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+    .help-btn {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 1px solid var(--edge); color: var(--ice);
+      display: grid; place-items: center; font-size: 14px;
+      transition: box-shadow .2s, color .2s;
+    }
+    .help-btn:hover { box-shadow: 0 0 12px var(--ice); color: var(--ink); }
+    .who { color: var(--ice); }
+
+    /* ---------- Small screens: stack everything ---------- */
+    /* ---------- Phones and small tablets: stacked, tap-friendly ---------- */
+    @media (max-width: 899px) {
+      .desktop { padding: 52px 12px calc(96px + env(safe-area-inset-bottom)); gap: 16px; }
+      .brand-line { top: 14px; font-size: 11px; }
+      .spark { display: none; }
+      .window { width: 100%; translate: none !important; }
+      .win-hero    { order: 0; }
+      .icons       { order: 1; position: static; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+      .win-notices { order: 2; }
+      .win-shell   { order: 3; }
+      .win-about   { order: 4; }
+      .icon { padding: 10px 4px; }
+      .icon .glyph { width: 50px; height: 50px; }
+      .icon .label { font-size: 12px; }
+      .titlebar { cursor: pointer; padding: 11px 12px; }
+      .wbtns button { width: 26px; height: 24px; font-size: 13px; }
+      .hero-title { font-size: 38px; }
+      .quick a { padding: 12px 10px; font-size: 13px; }
+      .shell-body { height: 240px; font-size: 13px; }
+      .shell-input { font-size: 16px; }   /* 16px stops iPhones zooming in on focus */
+      .window.collapsed > :not(.titlebar) { display: none; }
+      .tb-link, .tb-task { padding: 10px 12px; }
+      .start-btn { padding: 10px 18px; }
+      .help-btn { width: 38px; height: 38px; }
+      .start-menu { bottom: calc(64px + env(safe-area-inset-bottom)); }
+    }
+    @media (max-width: 620px) {
+      .file-head { display: none; }
+      .file-row { grid-template-columns: 1fr; gap: 6px; padding: 12px 14px; }
+      .tag { justify-self: start; }
+      .icons { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    /* ---------- Wide screens: floating windows ---------- */
+    @media (min-width: 900px) {
+      .desktop { display: block; min-height: 100vh; padding: 56px 24px 90px; }
+      .icons { position: absolute; left: 24px; top: 56px; }
+      .window { position: absolute; }
+      .win-hero   { top: 56px;  right: 28px; width: 350px; }
+      .win-about  { top: 370px; right: 28px; width: 350px; }
+      .win-notices{ top: 56px;  left: 290px; width: 470px; }
+      .win-shell  { top: 330px; left: 290px; width: 470px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="desktop" id="desktop">
+
+    <div class="brand-line">NEUROX//CSE-03 · DESKTOP EDITION</div>
+    <span class="spark" style="top:120px; left:48%;"></span>
+    <span class="spark" style="top:260px; left:70%;"></span>
+    <span class="spark" style="top:520px; left:42%;"></span>
+    <span class="spark" style="bottom:140px; left:58%;"></span>
+
+    <!-- desktop icons -->
+    <nav class="icons" aria-label="Desktop">
+      <a class="icon" href="notices.html" style="--i:0"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M4 5h16v10H9l-5 4z"/></svg></span><span class="label">Notice Board</span></a>
+      <a class="icon" href="routine.html" style="--i:1"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M9 3v5M15 3v5"/></svg></span><span class="label">Class Routine</span></a>
+      <a class="icon" href="exam-routine.html" style="--i:2"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM15 3v4h4M8 12h8M8 16h6"/></svg></span><span class="label">Exam Routine</span></a>
+      <a class="icon" href="announcements.html" style="--i:3"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M3 10v4l12 4V6zM15 9a4 4 0 0 1 0 6M19 7l2-2M19 17l2 2"/></svg></span><span class="label">Announcements</span></a>
+      <a class="icon" href="documents.html" style="--i:4"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3zM3 10h18"/></svg></span><span class="label">Documents / PDF</span></a>
+      <a class="icon" href="students.html" style="--i:5"><span class="glyph"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 11a3 3 0 1 0 0-6M18 20c0-2.5-1-4.5-3-5.5"/></svg></span><span class="label">Student Info</span></a>
+      <a class="icon" href="reps.html" style="--i:6"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span><span class="label">Class Reps</span></a>
+      <a class="icon" href="teachers.html" style="--i:7"><span class="glyph"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="M3 7l9 6 9-6"/></svg></span><span class="label">Teacher's Contact</span></a>
+      <button class="icon" data-open="shell" style="--i:8" type="button"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M4 6l6 6-6 6M12 18h8"/></svg></span><span class="label">shell.exe</span></button>
+      <button class="icon" data-open="about" style="--i:9" type="button"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/></svg></span><span class="label">about.txt</span></button>
+    </nav>
+
+    <!-- hero card -->
+    <section class="window win-hero" data-win="hero" aria-label="Welcome">
+      <div class="titlebar">
+        <span class="title">neurox.card</span>
+        <span class="spacer"></span>
+        <span class="wbtns"><button class="min" aria-label="Hide">–</button><button class="max" aria-label="Maximise">□</button><button class="close" aria-label="Hide">×</button></span>
+      </div>
+      <div class="card-head"><span class="badge">batch</span><span class="badge" style="background:var(--neon-hi)">cse-03</span></div>
+      <div class="win-body" style="padding-top:0">
+        <h1 class="hero-title">NEUROX</h1>
+        <p class="hero-sub">Class hub · CSE — 03</p>
+        <p class="lead">Routines, notices, exams, documents and contacts in one place. Reps sign in through the shell.</p>
+        <div class="quick">
+          <a href="notices.html">Notices</a>
+          <a href="routine.html">Routine</a>
+          <a href="exam-routine.html">Exams</a>
+          <a href="documents.html">Documents</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- notices -->
+    <section class="window win-notices" data-win="notices" aria-label="Latest notices">
+      <div class="titlebar">
+        <span class="title">notices.dir</span>
+        <span class="spacer"></span>
+        <span style="color:var(--ice)">2 items</span>
+        <span class="wbtns"><button class="min" aria-label="Hide">–</button><button class="max" aria-label="Maximise">□</button><button class="close" aria-label="Hide">×</button></span>
+      </div>
+      <div class="file-head"><span>date</span><span>name</span><span>tag</span></div>
+      <div class="file-row">
+        <span class="date">12 DEC · SAT</span>
+        <div><div class="file-title">Sample notice: replace with a real update</div><div class="file-body">The newest notices from the notice board will appear here.</div></div>
+        <span class="tag urgent">urgent</span>
+      </div>
+      <div class="file-row">
+        <span class="date">10 DEC · THU</span>
+        <div><div class="file-title">Sample exam notice</div><div class="file-body">Exam dates and room changes are posted here first.</div></div>
+        <span class="tag exam">exam</span>
+      </div>
+    </section>
+
+    <!-- shell -->
+    <section class="window win-shell" data-win="shell" aria-label="Shell">
+      <div class="titlebar">
+        <span class="title">shell.exe</span>
+        <span class="spacer"></span>
+        <span id="whoLabel">guest</span>
+        <span class="wbtns"><button class="min" aria-label="Hide">–</button><button class="max" aria-label="Maximise">□</button><button class="close" aria-label="Hide">×</button></span>
+      </div>
+      <div class="shell-body" id="shellOut" role="log" aria-live="polite">
+        <div class="line"><span class="ok">neurox shell ready.</span> type <span class="ps">help</span> for commands.</div>
+      </div>
+      <form class="shell-input-row" id="shellForm" autocomplete="off">
+        <span class="ps" id="shellPrompt">guest $</span>
+        <input class="shell-input" id="shellIn" type="text" aria-label="Shell input" spellcheck="false">
+      </form>
+    </section>
+
+    <!-- about -->
+    <section class="window win-about" data-win="about" aria-label="About this site">
+      <div class="titlebar">
+        <span class="title">about.txt</span>
+        <span class="spacer"></span>
+        <span class="wbtns"><button class="min" aria-label="Hide">–</button><button class="max" aria-label="Maximise">□</button><button class="close" aria-label="Hide">×</button></span>
+      </div>
+      <div class="win-body about">
+        <p>This is the class hub for CSE-03. <span class="hl">Anyone can read</span> the routines, notices and contacts.</p>
+        <p><span class="hl">Only the class representatives</span> can post updates. Reps sign in with <span class="hl">login</span> in the shell.</p>
+        <div class="note"><b>reminder:</b> the sample notices are placeholders. Replace them before sharing with the batch.</div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- start menu -->
+  <div class="start-menu hidden" id="startMenu" role="menu">
+    <div class="head">NEUROX // CSE-03</div>
+    <button data-open="shell" role="menuitem"><span class="dot"></span>shell.exe</button>
+    <button data-open="notices" role="menuitem"><span class="dot" style="--c:var(--crimson)"></span>notices.dir</button>
+    <button data-open="about" role="menuitem"><span class="dot" style="--c:var(--ice)"></span>about.txt</button>
+    <div class="sep"></div>
+    <a href="notices.html" role="menuitem"><span class="dot"></span>Notice Board</a>
+    <a href="routine.html" role="menuitem"><span class="dot"></span>Class Routine</a>
+    <a href="exam-routine.html" role="menuitem"><span class="dot"></span>Exam Routine</a>
+    <a href="documents.html" role="menuitem"><span class="dot"></span>Documents / PDF</a>
+  </div>
+
+  <!-- taskbar -->
+  <footer class="taskbar">
+    <button class="start-btn" id="startBtn" aria-expanded="false" aria-controls="startMenu">START</button>
+    <span class="tb-sep"></span>
+    <a class="tb-link" href="index-desktop-os.html">home</a>
+    <a class="tb-link" href="notices.html">notices</a>
+    <a class="tb-link" href="routine.html">routine</a>
+    <a class="tb-link" href="exam-routine.html">exams</a>
+    <a class="tb-link" href="documents.html">docs</a>
+    <span class="tb-sep"></span>
+    <button class="tb-task on" data-target="hero">neurox.card</button>
+    <button class="tb-task on" data-target="shell">shell.exe</button>
+    <button class="tb-task on" data-target="notices">notices.dir</button>
+    <button class="tb-task on" data-target="about">about.txt</button>
+    <div class="tb-right">
+      <span class="who" id="taskWho">guest</span>
+      <button class="help-btn" id="helpBtn" aria-label="Show shell help" title="shell help">?</button>
+    </div>
+  </footer>
+
+  <script>
+    /* ===== Supabase: fill these in once your project exists ===== */
+    const SUPABASE_URL = 'YOUR_PROJECT_URL';
+    const SUPABASE_KEY = 'YOUR_ANON_KEY';   // public anon key only, never the service key
+    const sb = (window.supabase && !SUPABASE_URL.startsWith('YOUR_'))
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+      : null;
+
+    /* ===== windows: drag, hide, maximise ===== */
+    const wide = () => window.matchMedia('(min-width: 900px)').matches;
+    let zTop = 5;
+
+    document.querySelectorAll('[data-win]').forEach(win => {
+      const bar = win.querySelector('.titlebar');
+      let drag = null;
+
+      bar.addEventListener('pointerdown', e => {
+        if (!wide() || win.classList.contains('maxed') || e.target.closest('button')) return;
+        const cur = win.dataset.x ? [+win.dataset.x, +win.dataset.y] : [0, 0];
+        drag = { sx: e.clientX, sy: e.clientY, ox: cur[0], oy: cur[1] };
+        win.style.zIndex = ++zTop;
+        bar.setPointerCapture(e.pointerId);
+      });
+      bar.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const x = drag.ox + (e.clientX - drag.sx);
+        const y = drag.oy + (e.clientY - drag.sy);
+        win.dataset.x = x; win.dataset.y = y;
+        win.style.translate = x + 'px ' + y + 'px';
+      });
+      const end = () => { drag = null; };
+      bar.addEventListener('pointerup', end);
+      bar.addEventListener('pointercancel', end);
+      bar.addEventListener('dblclick', e => { if (!e.target.closest('button')) toggleMax(win); });
+      /* phones: tap a title bar to fold the window away */
+      bar.addEventListener('click', e => { if (!wide() && !e.target.closest('button')) win.classList.toggle('collapsed'); });
+      win.addEventListener('pointerdown', () => { win.style.zIndex = ++zTop; });
+    });
+
+    function setWin(name, show) {
+      const win = document.querySelector('[data-win="' + name + '"]');
+      const btn = document.querySelector('.tb-task[data-target="' + name + '"]');
+      if (!win) return;
+      win.classList.toggle('hidden', !show);
+      if (btn) btn.classList.toggle('on', show);
+      if (show) win.style.zIndex = ++zTop;
+    }
+    function toggleMax(win) {
+      const on = !win.classList.contains('maxed');
+      win.classList.toggle('maxed', on);
+      if (!on) {
+        win.style.translate = win.dataset.x ? win.dataset.x + 'px ' + win.dataset.y + 'px' : '';
+      }
+    }
+    document.querySelectorAll('.wbtns .close, .wbtns .min').forEach(b => {
+      b.addEventListener('click', () => setWin(b.closest('[data-win]').dataset.win, false));
+    });
+    document.querySelectorAll('.wbtns .max').forEach(b => {
+      b.addEventListener('click', () => toggleMax(b.closest('[data-win]')));
+    });
+    document.querySelectorAll('.tb-task').forEach(b => {
+      b.addEventListener('click', () => {
+        const win = document.querySelector('[data-win="' + b.dataset.target + '"]');
+        setWin(b.dataset.target, win.classList.contains('hidden'));
+      });
+    });
+    document.querySelectorAll('[data-open]').forEach(b => {
+      b.addEventListener('click', () => { setWin(b.dataset.open, true); toggleStart(false); });
+    });
+
+    /* ===== start menu ===== */
+    const startBtn = document.getElementById('startBtn');
+    const startMenu = document.getElementById('startMenu');
+    function toggleStart(force) {
+      const open = force !== undefined ? force : startMenu.classList.contains('hidden');
+      startMenu.classList.toggle('hidden', !open);
+      startBtn.setAttribute('aria-expanded', open);
+    }
+    startBtn.addEventListener('click', e => { e.stopPropagation(); toggleStart(); });
+    document.addEventListener('click', e => {
+      if (!startMenu.contains(e.target) && e.target !== startBtn) toggleStart(false);
+    });
+
+    /* ===== shell ===== */
+    const shellOut = document.getElementById('shellOut');
+    const shellIn = document.getElementById('shellIn');
+    const shellForm = document.getElementById('shellForm');
+    const shellPrompt = document.getElementById('shellPrompt');
+    const whoLabel = document.getElementById('whoLabel');
+    const taskWho = document.getElementById('taskWho');
+    const helpBtn = document.getElementById('helpBtn');
+
+    const modules = {
+      notices: 'notices.html', routine: 'routine.html', exams: 'exam-routine.html',
+      announcements: 'announcements.html', documents: 'documents.html', students: 'students.html',
+      reps: 'reps.html', teachers: 'teachers.html'
+    };
+
+    let session = null;
+    let pending = null;
+    let loginEmail = '';
+
+    function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+    function print(lines, cls) {
+      lines.forEach(t => {
+        const d = document.createElement('div');
+        d.className = 'line ' + (cls || '');
+        d.textContent = t;
+        shellOut.appendChild(d);
+      });
+      shellOut.scrollTop = shellOut.scrollHeight;
+    }
+    function setSessionLabel() {
+      const label = session ? session.email + ' (' + session.role + ')' : 'guest';
+      whoLabel.textContent = label;
+      taskWho.textContent = label;
+      shellPrompt.textContent = (session ? session.email.split('@')[0] : 'guest') + ' $';
+    }
+
+    async function signIn(email, password) {
+      if (!sb) {
+        print(['supabase is not connected yet.', 'add your project url and anon key at the top of the script.'], 'err');
+        return;
+      }
+      print(['signing in…']);
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { print(['login failed: ' + error.message], 'err'); return; }
+
+      let role = 'viewer';
+      const { data: row, error: rErr } = await sb.from('roles').select('role').eq('user_id', data.user.id).maybeSingle();
+      if (rErr) print(['could not read role: ' + rErr.message], 'err');
+      else if (row && row.role) role = row.role;
+
+      session = { email: data.user.email, role };
+      setSessionLabel();
+      print(['logged in as ' + session.email + ' · role: ' + role], 'ok');
+      if (role === 'viewer') print(['this account has no rep or admin role. ask the root admin.'], 'err');
+    }
+    async function signOut() {
+      if (sb) await sb.auth.signOut();
+      session = null;
+      setSessionLabel();
+      print(['logged out.'], 'ok');
+    }
+
+    const commands = {
+      help: () => [
+        'commands:',
+        '  ls               list modules',
+        '  open <module>    open a module page',
+        '  whoami           show the current user',
+        '  login            sign in as a rep or admin',
+        '  logout           sign out',
+        '  status           show connection and role',
+        '  clear            clear the screen',
+        '  help             show this list'
+      ],
+      ls: () => Object.keys(modules).map(k => '  ' + k),
+      whoami: () => [session ? session.email + ' · ' + session.role : 'guest · read-only'],
+      status: () => [
+        'supabase: ' + (sb ? 'connected' : 'not connected'),
+        'session:  ' + (session ? session.email + ' (' + session.role + ')' : 'none')
+      ],
+      open: args => {
+        const key = (args[0] || '').toLowerCase();
+        if (!key) return ['usage: open <module>', 'try: ls'];
+        if (!modules[key]) return ['no module called "' + key + '"', 'try: ls'];
+        return ['opening ' + modules[key] + ' … (page not built yet in this demo)'];
+      },
+      login: () => {
+        if (session) return ['already logged in as ' + session.email + '. run logout first.'];
+        pending = 'email';
+        return ['email:'];
+      },
+      logout: () => { signOut(); return []; },
+      clear: () => { shellOut.innerHTML = ''; return []; }
+    };
+
+    helpBtn.addEventListener('click', () => {
+      setWin('shell', true);
+      commands.help().forEach(t => print([t]));
+    });
+
+    shellForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const raw = shellIn.value;
+      shellIn.value = '';
+
+      if (pending === 'email') {
+        loginEmail = raw.trim();
+        print([loginEmail || '(empty)']);
+        if (!loginEmail) { pending = null; print(['login cancelled.'], 'err'); return; }
+        pending = 'password';
+        shellIn.type = 'password';
+        shellPrompt.textContent = 'password:';
+        print(['password:']);
+        return;
+      }
+      if (pending === 'password') {
+        const password = raw;
+        pending = null;
+        shellIn.type = 'text';
+        setSessionLabel();
+        print(['password: ********']);
+        signIn(loginEmail, password);
+        loginEmail = '';
+        return;
+      }
+
+      const cmdLine = raw.trim();
+      const d = document.createElement('div');
+      d.className = 'line';
+      d.innerHTML = '<span class="ps">' + esc(shellPrompt.textContent) + '</span> ' + esc(cmdLine);
+      shellOut.appendChild(d);
+      setSessionLabel();
+      if (!cmdLine) return;
+
+      const [cmd, ...args] = cmdLine.split(/\s+/);
+      const fn = commands[cmd.toLowerCase()];
+      if (!fn) { print(['command not found: ' + cmd, 'type help to see commands'], 'err'); return; }
+      const res = fn(args);
+      if (res && res.length) print(res, cmd.toLowerCase() === 'open' ? 'ok' : '');
+      shellOut.scrollTop = shellOut.scrollHeight;
+    });
+  </script>
+</body>
+</html>
