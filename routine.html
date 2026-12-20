@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>class routine · neurox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Cinzel:wght@600;800&family=Share+Tech+Mono&display=swap">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    /* ===== cosmic blue theme ===== */
+    :root {
+      --bg: #05070f;
+      --win: #0c1224;
+      --win-2: #121a33;
+      --bar: #15204a;
+      --accent: #3b82f6;
+      --accent-hi: #93c5fd;
+      --accent-lo: #1e3a8a;
+      --neb-a: rgba(29, 79, 216, .34);
+      --neb-b: rgba(91, 42, 158, .3);
+      --ink: #eef4ff;
+      --ink-dim: #9fb0d6;
+      --edge: rgba(59, 130, 246, .45);
+      --edge-soft: rgba(59, 130, 246, .16);
+      --crimson: #e11d48;
+      --ease: cubic-bezier(.2, .7, .2, 1);
+      color-scheme: dark;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      color: var(--ink);
+      font-family: 'Barlow', system-ui, sans-serif;
+      background: var(--bg);
+      overflow-x: hidden;
+    }
+    a { color: var(--accent-hi); }
+    :focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 3px; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    .hidden { display: none !important; }
+    .spacer { flex: 1; }
+
+    /* ---------- nebula, stars, scanline ---------- */
+    .nebula {
+      position: fixed; inset: -25%; z-index: -2; pointer-events: none;
+      background:
+        radial-gradient(circle at 30% 35%, var(--neb-a), transparent 42%),
+        radial-gradient(circle at 72% 62%, var(--neb-b), transparent 45%),
+        radial-gradient(circle at 50% 100%, rgba(29, 79, 216, .25), transparent 50%);
+      filter: blur(36px);
+      animation: drift 22s ease-in-out infinite alternate;
+    }
+    .stars {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background-image:
+        radial-gradient(1px 1px at 18px 28px, #fff, transparent),
+        radial-gradient(1px 1px at 96px 120px, #cfe3ff, transparent),
+        radial-gradient(1.5px 1.5px at 170px 64px, #fff, transparent),
+        radial-gradient(1px 1px at 210px 170px, #a8c8ff, transparent);
+      background-size: 240px 200px;
+      animation: twinkle 5s ease-in-out infinite alternate;
+    }
+    body::after {
+      content: ""; position: fixed; left: 0; top: -140px; width: 100%; height: 140px;
+      background: linear-gradient(to bottom, transparent, rgba(147, 197, 253, .07), transparent);
+      pointer-events: none; z-index: 30;
+      animation: scanline 9s linear infinite;
+    }
+    @keyframes drift { from { transform: translate3d(-2%, -1%, 0) scale(1); } to { transform: translate3d(3%, 2%, 0) scale(1.08); } }
+    @keyframes twinkle { from { opacity: .35; } to { opacity: .9; } }
+    @keyframes scanline { to { top: 100vh; } }
+    @keyframes flicker { 0%, 88%, 92%, 100% { opacity: 1; } 90%, 94% { opacity: .55; } }
+    @keyframes rise { from { opacity: 0; filter: blur(6px); transform: translateY(14px) scale(.985); } to { opacity: 1; filter: none; transform: none; } }
+    @keyframes slide { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+    @keyframes drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+    @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+    @keyframes pulse { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+    @keyframes speed { to { background-position: 220px 0; } }
+    @keyframes blink { to { visibility: hidden; } }
+    @keyframes major-glow {
+      0%, 100% { box-shadow: 0 0 18px rgba(59, 130, 246, .45), inset 0 0 14px rgba(59, 130, 246, .14); }
+      50% { box-shadow: 0 0 40px rgba(147, 197, 253, .8), inset 0 0 26px rgba(59, 130, 246, .3); }
+    }
+
+    /* ---------- window and HUD corners ---------- */
+    .window {
+      position: relative;
+      width: min(1200px, 100%);
+      background: linear-gradient(180deg, var(--win-2), var(--win) 70%);
+      border: 1px solid var(--edge);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .5), 0 0 40px rgba(59, 130, 246, .12);
+      animation: rise .8s var(--ease) both;
+      overflow: hidden;
+    }
+    .hud { position: relative; }
+    .hud::before, .hud::after {
+      content: ""; position: absolute; width: 18px; height: 18px;
+      border: 2px solid var(--accent-hi); pointer-events: none; z-index: 2;
+    }
+    .hud::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+    .hud::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+    .window.hud::before, .window.hud::after { width: 26px; height: 26px; }
+    .window.hud::before { top: 0; left: 0; }
+    .window.hud::after { bottom: 0; right: 0; }
+
+    .titlebar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px 8px 12px;
+      background: linear-gradient(90deg, var(--bar), rgba(21, 32, 74, .4));
+      border-bottom: 1px solid var(--edge-soft);
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em;
+      color: var(--ink-dim); user-select: none;
+    }
+    .titlebar .title { color: var(--accent-hi); }
+    .wbtns { display: inline-flex; gap: 6px; }
+    .wbtns button {
+      width: 18px; height: 16px; border: 1px solid var(--edge);
+      font-size: 10px; line-height: 14px; color: var(--ink-dim);
+      transition: background .2s, color .2s;
+    }
+    .wbtns button:hover { background: rgba(59, 130, 246, .25); color: var(--ink); }
+    .wbtns .close:hover { background: var(--crimson); border-color: var(--crimson); color: var(--ink); }
+
+    /* ---------- header with speed lines and glitch title ---------- */
+    .page-head { position: relative; padding: 24px 24px 18px; overflow: hidden; }
+    .page-head::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .6;
+      background: repeating-linear-gradient(100deg, transparent 0 18px, rgba(147, 197, 253, .06) 18px 19px);
+      animation: speed 6s linear infinite;
+    }
+    .kicker {
+      position: relative;
+      font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .24em;
+      color: var(--accent-hi);
+    }
+    .kicker::after { content: "_"; margin-left: 2px; animation: blink 1s steps(2) infinite; }
+    .page-title {
+      position: relative;
+      font-family: 'Cinzel', Georgia, serif; font-weight: 800;
+      font-size: 50px; line-height: 1; letter-spacing: .06em; margin-top: 10px;
+      background: linear-gradient(100deg, var(--accent-hi), var(--accent) 50%, var(--accent-lo));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: flicker 7s ease-in-out infinite;
+    }
+    .page-title::before, .page-title::after {
+      content: attr(data-text); position: absolute; inset: 0;
+      background: inherit; -webkit-background-clip: text; background-clip: text;
+      color: transparent; opacity: 0; pointer-events: none;
+    }
+    .page-title::before { animation: glitch-a 5s steps(1) infinite; }
+    .page-title::after { animation: glitch-b 5s steps(1) infinite; }
+    @keyframes glitch-a {
+      0%, 92%, 100% { opacity: 0; transform: none; }
+      93% { opacity: .7; transform: translate(-3px, 0); }
+      95% { opacity: .7; transform: translate(3px, 1px); }
+      97% { opacity: 0; }
+    }
+    @keyframes glitch-b {
+      0%, 90%, 100% { opacity: 0; }
+      91% { opacity: .5; transform: translate(3px, -1px); filter: hue-rotate(60deg); }
+      94% { opacity: .5; transform: translate(-2px, 1px); }
+      96% { opacity: 0; }
+    }
+    .page-sub { position: relative; margin-top: 10px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); }
+
+    /* ---------- HUD strip ---------- */
+    .hud-strip {
+      position: relative;
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      margin-top: 18px;
+      border: 1px solid var(--edge-soft); background: rgba(5, 8, 20, .6);
+    }
+    .hud-cell {
+      min-width: 0; padding: 10px 14px;
+      border-right: 1px solid var(--edge-soft);
+      font-family: 'Share Tech Mono', monospace; font-size: 13px; letter-spacing: .06em;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .hud-cell:last-child { border-right: 0; }
+    .hud-cell .lbl {
+      display: block; font-size: 10px; letter-spacing: .2em; text-transform: uppercase;
+      color: var(--accent-hi); margin-bottom: 4px;
+    }
+
+    /* ---------- layout and panels ---------- */
+    .layout {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      gap: 16px; padding: 18px 24px 22px;
+    }
+    .right-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+    .panel {
+      background: rgba(6, 10, 24, .6);
+      border: 1px solid var(--edge-soft);
+      padding: 14px 16px 16px;
+    }
+    .panel-head {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
+      color: var(--accent-hi);
+    }
+    .hint { font-family: 'Barlow', system-ui, sans-serif; font-size: 12px; letter-spacing: normal; text-transform: none; color: var(--ink-dim); }
+
+    /* ---------- calendar ---------- */
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .dow {
+      font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: .1em;
+      color: var(--ink-dim); text-align: center; padding: 4px 0;
+    }
+    .day {
+      position: relative; aspect-ratio: 1;
+      display: grid; place-items: center;
+      font-family: 'Share Tech Mono', monospace; font-size: 13px; color: var(--ink);
+      background: rgba(59, 130, 246, .05);
+      border: 1px solid transparent;
+      transition: background .25s, border-color .25s, box-shadow .25s, transform .2s;
+    }
+    .day:hover { border-color: var(--accent); box-shadow: 0 0 14px rgba(59, 130, 246, .35); transform: translateY(-1px); }
+    .day.today { border-color: var(--accent-hi); }
+    .day.sel { background: var(--accent); color: #fff; box-shadow: 0 0 18px var(--accent); }
+    .day .dots { position: absolute; bottom: 5px; left: 0; right: 0; display: flex; justify-content: center; gap: 3px; }
+    .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--accent-hi); box-shadow: 0 0 6px var(--accent-hi); }
+    .dot.major { width: 5px; height: 5px; animation: pulse 2s ease-in-out infinite; }
+    .cal-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .cal-nav .nav-btn {
+      width: 30px; height: 28px; border: 1px solid var(--edge); color: var(--accent-hi);
+      transition: background .2s, box-shadow .2s;
+    }
+    .cal-nav .nav-btn:hover { background: rgba(59, 130, 246, .2); box-shadow: 0 0 12px var(--accent); }
+    #calTitle { flex: 1; text-align: center; font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .16em; color: var(--ink); }
+
+    /* ---------- seven day chart ---------- */
+    .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 220px; align-items: end; }
+    .wk { display: flex; flex-direction: column; align-items: center; height: 100%; gap: 6px; }
+    .wk-val { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--accent-hi); min-height: 14px; }
+    .wk-bar {
+      position: relative; width: 100%; flex: 1;
+      display: flex; align-items: flex-end;
+      background: linear-gradient(to top, rgba(59, 130, 246, .08), transparent);
+      border: 1px solid var(--edge-soft);
+    }
+    .wk-fill {
+      width: 100%;
+      background: linear-gradient(to top, var(--accent-lo), var(--accent) 70%, var(--accent-hi));
+      box-shadow: 0 0 18px rgba(59, 130, 246, .6);
+      transform-origin: bottom;
+      animation: grow .9s var(--ease) both;
+      animation-delay: calc(var(--i, 0) * 90ms);
+    }
+    .wk.major .wk-fill { box-shadow: 0 0 30px rgba(147, 197, 253, .9); animation: grow .9s var(--ease) both, pulse 2.4s ease-in-out infinite; }
+    .wk.today .wk-lbl { color: var(--accent-hi); }
+    .wk-lbl { font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: var(--ink-dim); text-align: center; white-space: nowrap; }
+
+    /* ---------- class cards ---------- */
+    .slot {
+      position: relative;
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
+      padding: 12px 14px; margin-bottom: 10px;
+      background: linear-gradient(90deg, rgba(59, 130, 246, .1), rgba(6, 10, 24, .5));
+      border: 1px solid var(--edge-soft);
+      animation: slide .6s var(--ease) both;
+      animation-delay: calc(var(--i, 0) * 80ms);
+      transition: transform .3s var(--ease), border-color .3s, box-shadow .3s;
+    }
+    .slot:hover { transform: translateX(4px); border-color: var(--edge); }
+    .slot .time { font-family: 'Share Tech Mono', monospace; font-size: 11.5px; line-height: 1.5; color: var(--accent-hi); white-space: pre-line; }
+    .slot .subj { font-weight: 600; font-size: 16px; color: var(--ink); }
+    .slot .meta { font-size: 12.5px; color: var(--ink-dim); margin-top: 2px; }
+    .slot.major {
+      border-color: var(--accent-hi);
+      animation: slide .6s var(--ease) both, major-glow 2.8s ease-in-out infinite;
+    }
+    .slot.major .subj { color: #fff; text-shadow: 0 0 12px rgba(147, 197, 253, .8); }
+    .tag-major {
+      display: inline-block; margin-left: 8px; vertical-align: middle;
+      font-family: 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: .14em;
+      padding: 2px 6px; background: var(--accent); color: #fff;
+    }
+    .empty {
+      padding: 26px 0; text-align: center;
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em; color: var(--ink-dim);
+    }
+    .card-actions { display: flex; flex-direction: column; gap: 6px; }
+
+    /* ---------- buttons, forms ---------- */
+    .btn {
+      position: relative; overflow: hidden;
+      font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase;
+      padding: 8px 12px; border: 1px solid var(--edge-soft); color: var(--ink-dim);
+      transition: color .2s, border-color .2s, box-shadow .25s;
+    }
+    .btn:hover { color: var(--accent-hi); border-color: var(--accent-hi); }
+    .btn.primary {
+      background: linear-gradient(90deg, var(--accent), var(--accent-lo));
+      color: #fff; border-color: transparent; box-shadow: 0 0 14px rgba(59, 130, 246, .5);
+    }
+    .btn.primary:hover { color: #fff; box-shadow: 0 0 24px rgba(59, 130, 246, .85); }
+    .btn.danger:hover { color: var(--crimson); border-color: var(--crimson); }
+    .btn:disabled { opacity: .5; cursor: wait; }
+    .btn.small { padding: 4px 8px; font-size: 10.5px; }
+    .form-wrap { margin-bottom: 14px; padding: 14px; background: rgba(4, 7, 18, .7); border: 1px solid var(--edge-soft); animation: drop .35s var(--ease) both; }
+    .slot-form { display: grid; gap: 10px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field {
+      display: grid; gap: 6px;
+      font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim);
+    }
+    .field input, .field select, .field textarea {
+      font: 15px 'Barlow', system-ui, sans-serif; letter-spacing: normal; text-transform: none;
+      color: var(--ink); background: rgba(4, 7, 18, .9);
+      border: 1px solid var(--edge-soft); padding: 9px 10px; outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent-hi); box-shadow: 0 0 0 3px rgba(147, 197, 253, .15); }
+    .field.check { grid-template-columns: auto 1fr; align-items: center; text-transform: none; letter-spacing: normal; font-family: 'Barlow', system-ui, sans-serif; font-size: 14px; color: var(--ink); }
+    .field.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+    .form-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+    .status-line {
+      min-height: 30px; padding: 8px 24px;
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .06em; color: var(--ink-dim);
+    }
+    .status-line.err { color: var(--crimson); }
+    .status-line.ok { color: var(--accent-hi); }
+
+    /* ---------- shell (floating) ---------- */
+    .win-shell.floating {
+      position: fixed; right: 16px; bottom: 72px; z-index: 45;
+      width: min(440px, calc(100vw - 32px));
+    }
+    .shell-body {
+      height: 260px; overflow-y: auto; padding: 12px 14px 6px;
+      font-family: 'Share Tech Mono', monospace; font-size: 12.5px; line-height: 1.65;
+      color: var(--ink-dim); background: rgba(4, 6, 14, .8);
+    }
+    .shell-body .line { white-space: pre-wrap; word-break: break-word; }
+    .ps { color: var(--accent-hi); }
+    .ok { color: var(--accent-hi); }
+    .err { color: var(--crimson); }
+    .shell-input-row {
+      display: flex; align-items: center; gap: 8px; padding: 0 14px 12px;
+      background: rgba(4, 6, 14, .8); font-family: 'Share Tech Mono', monospace; font-size: 12.5px;
+    }
+    .shell-input {
+      flex: 1; min-width: 0; background: transparent; border: 0; outline: none;
+      font: inherit; color: var(--ink); caret-color: var(--accent-hi);
+    }
+
+    /* ---------- start menu and taskbar ---------- */
+    .start-menu {
+      position: fixed; left: 8px; bottom: 58px; z-index: 35;
+      width: min(290px, calc(100vw - 16px));
+      background: linear-gradient(180deg, var(--win-2), var(--win));
+      border: 1px solid var(--edge);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, .6), 0 0 26px rgba(59, 130, 246, .2);
+      padding: 8px 0; animation: rise .25s var(--ease) both;
+    }
+    .start-menu .head { padding: 8px 14px 10px; border-bottom: 1px solid var(--edge-soft); font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .16em; color: var(--accent-hi); }
+    .start-menu button, .start-menu a {
+      display: flex; width: 100%; align-items: center; gap: 12px;
+      padding: 9px 14px; text-align: left; text-decoration: none; color: var(--ink); font-size: 14px;
+      transition: background .2s, color .2s;
+    }
+    .start-menu button:hover, .start-menu a:hover { background: rgba(59, 130, 246, .15); color: var(--accent-hi); }
+    .start-menu .dot { width: 8px; height: 8px; background: var(--accent); box-shadow: 0 0 8px var(--accent); flex: none; }
+    .start-menu .sep { height: 1px; background: var(--edge-soft); margin: 6px 0; }
+    .taskbar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+      height: calc(56px + env(safe-area-inset-bottom));
+      padding: 0 10px env(safe-area-inset-bottom);
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(6, 9, 20, .92);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--edge);
+      font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .1em;
+      overflow-x: auto;
+    }
+    .start-btn {
+      flex: none; padding: 7px 16px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-lo));
+      color: #fff; letter-spacing: .18em; box-shadow: 0 0 14px rgba(59, 130, 246, .5);
+    }
+    .tb-sep { width: 1px; height: 26px; background: var(--edge-soft); flex: none; }
+    .tb-link { flex: none; padding: 6px 10px; text-decoration: none; color: var(--ink-dim); border: 1px solid transparent; transition: color .2s, border-color .2s; }
+    .tb-link:hover { color: var(--accent-hi); border-color: var(--edge-soft); }
+    .tb-task { flex: none; padding: 6px 12px; border: 1px solid var(--edge-soft); color: var(--ink-dim); transition: color .2s, border-color .2s, background .2s; }
+    .tb-task:hover { color: var(--accent-hi); border-color: var(--accent-hi); }
+    .tb-task.on { color: var(--bg); background: var(--accent-hi); border-color: var(--accent-hi); }
+    .tb-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+    .help-btn {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 1px solid var(--edge); color: var(--accent-hi);
+      display: grid; place-items: center; font-size: 14px; transition: box-shadow .2s, color .2s;
+    }
+    .help-btn:hover { box-shadow: 0 0 12px var(--accent-hi); color: var(--ink); }
+    .who { color: var(--accent-hi); }
+
+    /* ---------- phones and small tablets ---------- */
+    @media (max-width: 899px) {
+      .layout { grid-template-columns: 1fr; padding: 14px 14px 20px; }
+      .page-head { padding: 18px 16px 14px; }
+      .hud-strip { grid-template-columns: 1fr; }
+      .hud-cell { border-right: 0; border-bottom: 1px solid var(--edge-soft); }
+      .hud-cell:last-child { border-bottom: 0; }
+      .week { height: 180px; }
+      .tb-link, .tb-task { padding: 10px 12px; }
+      .start-btn { padding: 10px 18px; }
+      .help-btn { width: 38px; height: 38px; }
+      .start-menu { bottom: calc(64px + env(safe-area-inset-bottom)); }
+      .shell-body { height: 240px; font-size: 13px; }
+      .shell-input { font-size: 16px; }   /* 16px stops iPhones zooming in on focus */
+      .win-shell.floating { left: 12px; right: 12px; width: auto; bottom: calc(68px + env(safe-area-inset-bottom)); }
+    }
+    @media (max-width: 620px) {
+      .page-title { font-size: 38px; }
+      .form-row { grid-template-columns: 1fr; }
+      .slot { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+      .card-actions { flex-direction: row; }
+      .status-line { padding: 8px 16px; }
+      .cal-grid { gap: 4px; }
+      .wk-lbl { font-size: 9.5px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="nebula" aria-hidden="true"></div>
+  <div class="stars" aria-hidden="true"></div>
+
+  <div class="desktop" id="desktop" style="position:relative; min-height:100vh; padding:56px 16px 96px; display:flex; justify-content:center; align-items:flex-start;">
+
+    <!-- class routine window -->
+    <section class="window hud" data-win="routine" aria-label="Class routine">
+      <div class="titlebar">
+        <span class="title">routine.dir</span>
+        <span class="spacer"></span>
+        <span class="wbtns"><button class="min" aria-label="Hide" type="button">–</button><button class="max" aria-label="Maximise" type="button">□</button><button class="close" aria-label="Hide" type="button">×</button></span>
+      </div>
+
+      <header class="page-head">
+        <p class="kicker">// cse-03 · class routine</p>
+        <h1 class="page-title" data-text="CLASS ROUTINE">CLASS ROUTINE</h1>
+        <p class="page-sub">Weekly classes. Major subjects burn brighter.</p>
+        <div class="hud-strip">
+          <div class="hud-cell"><span class="lbl">now</span><span id="todayLbl">—</span></div>
+          <div class="hud-cell"><span class="lbl">next class</span><span id="nextLbl">—</span></div>
+          <div class="hud-cell"><span class="lbl">classes next 7 days</span><span id="weekCount">0</span></div>
+        </div>
+      </header>
+
+      <div class="layout">
+        <div class="panel hud">
+          <div class="cal-nav">
+            <button class="nav-btn" id="prevMonth" type="button" aria-label="Previous month">‹</button>
+            <span id="calTitle"></span>
+            <button class="nav-btn" id="nextMonth" type="button" aria-label="Next month">›</button>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+        </div>
+
+        <div class="right-col">
+          <div class="panel hud">
+            <div class="panel-head"><span>next 7 days</span><span class="spacer"></span><span class="hint">hours of class</span></div>
+            <div class="week" id="weekChart"></div>
+          </div>
+
+          <div class="panel hud">
+            <div class="panel-head">
+              <span id="dayTitle">—</span>
+              <span class="spacer"></span>
+              <button class="btn primary small hidden" id="newBtn" type="button">+ add class</button>
+            </div>
+            <div class="form-wrap hidden" id="formWrap">
+              <form class="slot-form" id="slotForm" autocomplete="off">
+                <div class="form-row">
+                  <label class="field">day
+                    <select id="dayIn">
+                      <option value="0">sunday</option><option value="1">monday</option><option value="2">tuesday</option>
+                      <option value="3">wednesday</option><option value="4">thursday</option><option value="5">friday</option><option value="6">saturday</option>
+                    </select>
+                  </label>
+                  <label class="field">subject
+                    <input id="subjIn" type="text" maxlength="120" required>
+                  </label>
+                </div>
+                <div class="form-row">
+                  <label class="field">start<input id="startIn" type="time" required></label>
+                  <label class="field">end<input id="endIn" type="time" required></label>
+                </div>
+                <div class="form-row">
+                  <label class="field">teacher<input id="teacherIn" type="text" maxlength="120"></label>
+                  <label class="field">room<input id="roomIn" type="text" maxlength="40"></label>
+                </div>
+                <label class="field check"><input id="majorIn" type="checkbox"> major subject (burns brighter)</label>
+                <div class="form-actions">
+                  <button class="btn" id="cancelBtn" type="button">cancel</button>
+                  <button class="btn primary" id="saveBtn" type="submit">save</button>
+                </div>
+              </form>
+            </div>
+            <div id="dayList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-line" id="statusLine" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- shell (floating) -->
+    <section class="window win-shell floating hidden" data-win="shell" aria-label="Shell">
+      <div class="titlebar">
+        <span class="title">shell.exe</span>
+        <span class="spacer"></span>
+        <span id="whoLabel">guest</span>
+        <span class="wbtns"><button class="min" aria-label="Hide" type="button">–</button><button class="max" aria-label="Maximise" type="button">□</button><button class="close" aria-label="Hide" type="button">×</button></span>
+      </div>
+      <div class="shell-body" id="shellOut" role="log" aria-live="polite">
+        <div class="line"><span class="ok">neurox shell ready.</span> type <span class="ps">help</span> for commands.</div>
+      </div>
+      <form class="shell-input-row" id="shellForm" autocomplete="off">
+        <span class="ps" id="shellPrompt">guest $</span>
+        <input class="shell-input" id="shellIn" type="text" aria-label="Shell input" spellcheck="false">
+      </form>
+    </section>
+  </div>
+
+  <!-- start menu -->
+  <div class="start-menu hidden" id="startMenu" role="menu">
+    <div class="head">NEUROX // CSE-03</div>
+    <button data-open="shell" role="menuitem" type="button"><span class="dot"></span>shell.exe</button>
+    <div class="sep"></div>
+    <a href="homepage.html" role="menuitem"><span class="dot"></span>Home</a>
+    <a href="notices.html" role="menuitem"><span class="dot"></span>Notice Board</a>
+    <a href="routine.html" role="menuitem"><span class="dot"></span>Class Routine</a>
+    <a href="exam-routine.html" role="menuitem"><span class="dot"></span>Exam Routine</a>
+    <a href="documents.html" role="menuitem"><span class="dot"></span>Documents / PDF</a>
+  </div>
+
+  <!-- taskbar -->
+  <footer class="taskbar">
+    <button class="start-btn" id="startBtn" aria-expanded="false" aria-controls="startMenu" type="button">START</button>
+    <span class="tb-sep"></span>
+    <a class="tb-link" href="homepage.html">home</a>
+    <a class="tb-link" href="notices.html">notices</a>
+    <a class="tb-link" href="routine.html">routine</a>
+    <a class="tb-link" href="exam-routine.html">exams</a>
+    <a class="tb-link" href="documents.html">docs</a>
+    <span class="tb-sep"></span>
+    <button class="tb-task on" data-target="routine" type="button">routine.dir</button>
+    <button class="tb-task" data-target="shell" type="button">shell.exe</button>
+    <div class="tb-right">
+      <span class="who" id="taskWho">guest</span>
+      <button class="help-btn" id="helpBtn" aria-label="Show shell help" title="shell help" type="button">?</button>
+    </div>
+  </footer>
+
+  <script>
+    /* ===== Supabase: fill these in once your project exists ===== */
+    const SUPABASE_URL = 'YOUR_PROJECT_URL';
+    const SUPABASE_KEY = 'YOUR_ANON_KEY';   // public anon key only, never the service key
+    const sb = (window.supabase && !SUPABASE_URL.startsWith('YOUR_'))
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+      : null;
+
+    /* ===== data ===== */
+    const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    /* shown only until Supabase is connected; replace with real classes */
+    const SAMPLE = [
+      { id: 'r1', day_of_week: 0, start_time: '09:00', end_time: '10:30', subject: 'Algorithms', teacher: 'Sample teacher', room: '301', is_major: true },
+      { id: 'r2', day_of_week: 0, start_time: '11:00', end_time: '12:30', subject: 'Computer networks', teacher: 'Sample teacher', room: '204', is_major: false },
+      { id: 'r3', day_of_week: 1, start_time: '09:00', end_time: '10:30', subject: 'Database systems', teacher: 'Sample teacher', room: '305', is_major: true },
+      { id: 'r4', day_of_week: 2, start_time: '14:00', end_time: '15:30', subject: 'Operating systems', teacher: 'Sample teacher', room: 'Lab 2', is_major: true },
+      { id: 'r5', day_of_week: 3, start_time: '10:00', end_time: '11:30', subject: 'Discrete math', teacher: 'Sample teacher', room: '210', is_major: false },
+      { id: 'r6', day_of_week: 4, start_time: '12:00', end_time: '13:30', subject: 'Software engineering', teacher: 'Sample teacher', room: '302', is_major: false }
+    ];
+
+    let slots = [];
+    let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    let selected = startOfDay(new Date());
+    let canEdit = false;
+    let session = null;
+    let pending = null;
+    let loginEmail = '';
+    let editingId = null;
+
+    /* ===== helpers ===== */
+    const $ = id => document.getElementById(id);
+    function h(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+    function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+    function toMin(t) { const [hh, mm] = t.split(':').map(Number); return hh * 60 + mm; }
+    function fmtTime(t) {
+      const [hh, mm] = t.split(':').map(Number);
+      const hr = ((hh + 11) % 12) + 1;
+      return hr + ':' + pad(mm) + ' ' + (hh >= 12 ? 'pm' : 'am');
+    }
+    function hoursOf(s) { return (toMin(s.end_time) - toMin(s.start_time)) / 60; }
+    function slotsOn(d) {
+      return slots
+        .filter(s => s.day_of_week === d.getDay())
+        .sort((a, b) => a.start_time.localeCompare(b.start_time));
+    }
+    function setStatus(msg, cls) {
+      $('statusLine').textContent = msg;
+      $('statusLine').className = 'status-line' + (cls ? ' ' + cls : '');
+    }
+    function countdown(ms) {
+      const mins = Math.max(0, Math.floor(ms / 60000));
+      if (mins < 60) return 'in ' + mins + 'm';
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return 'in ' + hrs + 'h ' + pad(mins % 60) + 'm';
+      return 'in ' + Math.floor(hrs / 24) + 'd ' + (hrs % 24) + 'h';
+    }
+
+    /* ===== next class and HUD ===== */
+    function nextClass() {
+      const now = new Date();
+      for (let i = 0; i < 8; i++) {
+        const d = addDays(startOfDay(now), i);
+        for (const s of slotsOn(d)) {
+          const [hh, mm] = s.start_time.split(':').map(Number);
+          const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm);
+          if (start > now) return { slot: s, start };
+        }
+      }
+      return null;
+    }
+    function renderHud() {
+      const now = new Date();
+      $('todayLbl').textContent = DAY_NAMES[now.getDay()].toUpperCase() + ' · ' + now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      const nx = nextClass();
+      $('nextLbl').textContent = nx ? nx.slot.subject + ' · ' + countdown(nx.start - now) : 'nothing upcoming';
+      let total = 0;
+      for (let i = 0; i < 7; i++) total += slotsOn(addDays(startOfDay(now), i)).length;
+      $('weekCount').textContent = total;
+    }
+
+    /* ===== calendar ===== */
+    function renderCalendar() {
+      $('calTitle').textContent = calMonth.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase();
+      const grid = $('calGrid');
+      grid.innerHTML = '';
+      ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].forEach(x => grid.appendChild(h('div', 'dow', x)));
+
+      const y = calMonth.getFullYear(), m = calMonth.getMonth();
+      const lead = new Date(y, m, 1).getDay();
+      const total = new Date(y, m + 1, 0).getDate();
+      for (let i = 0; i < lead; i++) grid.appendChild(h('div'));
+
+      const todayKey = ymd(new Date());
+      const selKey = ymd(selected);
+      for (let d = 1; d <= total; d++) {
+        const date = new Date(y, m, d);
+        const items = slotsOn(date);
+        const b = h('button', 'day', String(d));
+        b.type = 'button';
+        b.setAttribute('aria-label', date.toDateString());
+        if (ymd(date) === todayKey) b.classList.add('today');
+        if (ymd(date) === selKey) b.classList.add('sel');
+        if (items.length) {
+          const dots = h('span', 'dots');
+          items.slice(0, 3).forEach(s => dots.appendChild(h('span', 'dot' + (s.is_major ? ' major' : ''))));
+          b.appendChild(dots);
+        }
+        b.addEventListener('click', () => { selected = date; renderCalendar(); renderDay(); });
+        grid.appendChild(b);
+      }
+    }
+
+    /* ===== seven day chart ===== */
+    function renderWeek() {
+      const wrap = $('weekChart');
+      wrap.innerHTML = '';
+      const today = startOfDay(new Date());
+      const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(today, i));
+      const hrs = days.map(d => slotsOn(d).reduce((a, s) => a + hoursOf(s), 0));
+      const max = Math.max(...hrs, 1);
+
+      days.forEach((d, i) => {
+        const items = slotsOn(d);
+        const col = h('div', 'wk' + (items.some(s => s.is_major) ? ' major' : '') + (i === 0 ? ' today' : ''));
+        col.appendChild(h('span', 'wk-val', hrs[i] ? hrs[i].toFixed(1) + 'h' : ''));
+        const bar = h('div', 'wk-bar');
+        const fill = h('div', 'wk-fill');
+        fill.style.height = (hrs[i] / max * 100) + '%';
+        fill.style.setProperty('--i', i);
+        bar.appendChild(fill);
+        col.appendChild(bar);
+        col.appendChild(h('span', 'wk-lbl', DAY_NAMES[d.getDay()].slice(0, 3).toUpperCase() + ' ' + d.getDate()));
+        wrap.appendChild(col);
+      });
+    }
+
+    /* ===== day list ===== */
+    function renderDay() {
+      $('dayTitle').textContent = DAY_NAMES[selected.getDay()] + ' · ' + selected.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase();
+      const list = $('dayList');
+      list.innerHTML = '';
+      const items = slotsOn(selected);
+      if (!items.length) { list.appendChild(h('div', 'empty', 'no classes this day.')); return; }
+      items.forEach((s, i) => list.appendChild(slotCard(s, i)));
+    }
+    function slotCard(s, i) {
+      const el = h('article', 'slot' + (s.is_major ? ' major' : ''));
+      el.style.setProperty('--i', i);
+      el.appendChild(h('div', 'time', fmtTime(s.start_time) + '\n→ ' + fmtTime(s.end_time)));
+
+      const mid = h('div');
+      const subj = h('div', 'subj', s.subject);
+      if (s.is_major) subj.appendChild(h('span', 'tag-major', 'major'));
+      mid.appendChild(subj);
+      mid.appendChild(h('div', 'meta', [s.teacher, s.room ? 'room ' + s.room : ''].filter(Boolean).join(' · ')));
+      el.appendChild(mid);
+
+      if (canEdit) {
+        const acts = h('div', 'card-actions');
+        const e1 = h('button', 'btn small', 'edit'); e1.type = 'button';
+        e1.addEventListener('click', () => openForm(s));
+        const e2 = h('button', 'btn small danger', 'delete'); e2.type = 'button';
+        e2.addEventListener('click', () => removeSlot(s));
+        acts.append(e1, e2);
+        el.appendChild(acts);
+      }
+      return el;
+    }
+
+    /* ===== data load and save ===== */
+    async function loadSlots() {
+      if (!sb) {
+        slots = SAMPLE.map(x => ({ ...x }));
+        setStatus('sample routine · connect supabase to load the real one');
+      } else {
+        const { data, error } = await sb.from('routine_slots').select('*').order('day_of_week').order('start_time');
+        if (error) { slots = []; setStatus('could not load routine: ' + error.message, 'err'); }
+        else { slots = data || []; setStatus(canEdit ? 'signed in as ' + session.role : 'read-only · log in with the shell to edit'); }
+      }
+      renderAll();
+    }
+    function renderAll() { renderCalendar(); renderDay(); renderWeek(); renderHud(); }
+
+    function openForm(s) {
+      editingId = s ? s.id : null;
+      $('slotForm').reset();
+      $('saveBtn').textContent = s ? 'update' : 'save';
+      if (s) {
+        $('dayIn').value = s.day_of_week;
+        $('startIn').value = s.start_time.slice(0, 5);
+        $('endIn').value = s.end_time.slice(0, 5);
+        $('subjIn').value = s.subject;
+        $('teacherIn').value = s.teacher || '';
+        $('roomIn').value = s.room || '';
+        $('majorIn').checked = !!s.is_major;
+      } else {
+        $('dayIn').value = selected.getDay();
+      }
+      $('formWrap').classList.remove('hidden');
+      $('subjIn').focus();
+    }
+    function closeForm() {
+      editingId = null;
+      $('slotForm').reset();
+      $('formWrap').classList.add('hidden');
+    }
+    async function saveSlot(e) {
+      e.preventDefault();
+      if (!sb || !canEdit) return;
+      const row = {
+        day_of_week: +$('dayIn').value,
+        start_time: $('startIn').value,
+        end_time: $('endIn').value,
+        subject: $('subjIn').value.trim(),
+        teacher: $('teacherIn').value.trim(),
+        room: $('roomIn').value.trim(),
+        is_major: $('majorIn').checked
+      };
+      if (!row.subject || !row.start_time || !row.end_time) { setStatus('subject, start and end are needed', 'err'); return; }
+      if (row.end_time <= row.start_time) { setStatus('end must be after start', 'err'); return; }
+      const q = editingId
+        ? sb.from('routine_slots').update(row).eq('id', editingId)
+        : sb.from('routine_slots').insert(row);
+      const { error } = await q;
+      if (error) { setStatus('save failed: ' + error.message, 'err'); return; }
+      setStatus('saved', 'ok');
+      closeForm();
+      await loadSlots();
+    }
+    async function removeSlot(s) {
+      if (!sb || !canEdit) return;
+      if (!confirm('delete "' + s.subject + '"?')) return;
+      const { error } = await sb.from('routine_slots').delete().eq('id', s.id);
+      if (error) { setStatus('delete failed: ' + error.message, 'err'); return; }
+      setStatus('deleted', 'ok');
+      await loadSlots();
+    }
+
+    /* ===== access ===== */
+    function applyAccess() {
+      canEdit = !!session && ['root', 'admin', 'rep'].includes(session.role);
+      $('newBtn').classList.toggle('hidden', !canEdit);
+      if (!canEdit) closeForm();
+      renderDay();
+    }
+    async function loadRole(user) {
+      let role = 'viewer';
+      const { data: row, error } = await sb.from('roles').select('role').eq('user_id', user.id).maybeSingle();
+      if (error) print(['could not read role: ' + error.message], 'err');
+      else if (row && row.role) role = row.role;
+      session = { email: user.email, role };
+      setSessionLabel();
+      applyAccess();
+      return role;
+    }
+
+    /* ===== calendar buttons, form, keys ===== */
+    $('prevMonth').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); });
+    $('nextMonth').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCalendar(); });
+    $('newBtn').addEventListener('click', () => openForm(null));
+    $('cancelBtn').addEventListener('click', closeForm);
+    $('slotForm').addEventListener('submit', saveSlot);
+
+    /* ===== windows: hide, maximise ===== */
+    function setWin(name, show) {
+      const win = document.querySelector('[data-win="' + name + '"]');
+      if (!win) return;
+      win.classList.toggle('hidden', !show);
+      document.querySelectorAll('.tb-task[data-target="' + name + '"]').forEach(b => b.classList.toggle('on', show));
+    }
+    document.querySelectorAll('.wbtns .close, .wbtns .min').forEach(b => {
+      b.addEventListener('click', () => setWin(b.closest('[data-win]').dataset.win, false));
+    });
+    document.querySelectorAll('.wbtns .max').forEach(b => {
+      b.addEventListener('click', () => b.closest('[data-win]').classList.toggle('maxed'));
+    });
+    document.querySelectorAll('.tb-task').forEach(b => {
+      b.addEventListener('click', () => {
+        const win = document.querySelector('[data-win="' + b.dataset.target + '"]');
+        setWin(b.dataset.target, win.classList.contains('hidden'));
+      });
+    });
+    document.querySelectorAll('[data-open]').forEach(b => {
+      b.addEventListener('click', () => { setWin(b.dataset.open, true); toggleStart(false); });
+    });
+
+    /* ===== start menu ===== */
+    const startBtn = $('startBtn');
+    const startMenu = $('startMenu');
+    function toggleStart(force) {
+      const open = force !== undefined ? force : startMenu.classList.contains('hidden');
+      startMenu.classList.toggle('hidden', !open);
+      startBtn.setAttribute('aria-expanded', open);
+    }
+    startBtn.addEventListener('click', e => { e.stopPropagation(); toggleStart(); });
+    document.addEventListener('click', e => {
+      if (!startMenu.contains(e.target) && e.target !== startBtn) toggleStart(false);
+    });
+
+    /* ===== shell ===== */
+    const shellOut = $('shellOut');
+    const shellIn = $('shellIn');
+    const shellForm = $('shellForm');
+    const shellPrompt = $('shellPrompt');
+    const whoLabel = $('whoLabel');
+    const taskWho = $('taskWho');
+    const helpBtn = $('helpBtn');
+
+    const modules = {
+      notices: 'notices.html', routine: 'routine.html', exams: 'exam-routine.html',
+      announcements: 'announcements.html', documents: 'documents.html', students: 'students.html',
+      reps: 'reps.html', teachers: 'teachers.html'
+    };
+
+    function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+    function print(lines, cls) {
+      lines.forEach(t => {
+        const d = document.createElement('div');
+        d.className = 'line ' + (cls || '');
+        d.textContent = t;
+        shellOut.appendChild(d);
+      });
+      shellOut.scrollTop = shellOut.scrollHeight;
+    }
+    function setSessionLabel() {
+      const label = session ? session.email + ' (' + session.role + ')' : 'guest';
+      whoLabel.textContent = label;
+      taskWho.textContent = label;
+      shellPrompt.textContent = (session ? session.email.split('@')[0] : 'guest') + ' $';
+    }
+    async function signIn(email, password) {
+      if (!sb) {
+        print(['supabase is not connected yet.', 'add your project url and anon key at the top of this file.'], 'err');
+        return;
+      }
+      print(['signing in…']);
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { print(['login failed: ' + error.message], 'err'); return; }
+      const role = await loadRole(data.user);
+      print(['logged in as ' + data.user.email + ' · role: ' + role], 'ok');
+      if (role === 'viewer') print(['this account has no rep or admin role. ask the root admin.'], 'err');
+      loadSlots();
+    }
+    async function signOut() {
+      if (sb) await sb.auth.signOut();
+      session = null;
+      setSessionLabel();
+      applyAccess();
+      print(['logged out.'], 'ok');
+    }
+
+    const commands = {
+      help: () => [
+        'commands:',
+        '  ls               list modules',
+        '  open <module>    open a module page',
+        '  whoami           show the current user',
+        '  login            sign in as a rep or admin',
+        '  logout           sign out',
+        '  status           show connection and role',
+        '  clear            clear the screen',
+        '  help             show this list'
+      ],
+      ls: () => Object.keys(modules).map(k => '  ' + k),
+      whoami: () => [session ? session.email + ' · ' + session.role : 'guest · read-only'],
+      status: () => [
+        'supabase: ' + (sb ? 'connected' : 'not connected'),
+        'session:  ' + (session ? session.email + ' (' + session.role + ')' : 'none')
+      ],
+      open: args => {
+        const key = (args[0] || '').toLowerCase();
+        if (!key) return ['usage: open <module>', 'try: ls'];
+        if (!modules[key]) return ['no module called "' + key + '"', 'try: ls'];
+        setTimeout(() => { window.location.href = modules[key]; }, 400);
+        return ['opening ' + modules[key] + ' …'];
+      },
+      login: () => {
+        if (session) return ['already logged in as ' + session.email + '. run logout first.'];
+        pending = 'email';
+        return ['email:'];
+      },
+      logout: () => { signOut(); return []; },
+      clear: () => { shellOut.innerHTML = ''; return []; }
+    };
+
+    helpBtn.addEventListener('click', () => {
+      setWin('shell', true);
+      commands.help().forEach(t => print([t]));
+    });
+
+    shellForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const raw = shellIn.value;
+      shellIn.value = '';
+
+      if (pending === 'email') {
+        loginEmail = raw.trim();
+        print([loginEmail || '(empty)']);
+        if (!loginEmail) { pending = null; print(['login cancelled.'], 'err'); return; }
+        pending = 'password';
+        shellIn.type = 'password';
+        shellPrompt.textContent = 'password:';
+        print(['password:']);
+        return;
+      }
+      if (pending === 'password') {
+        const password = raw;
+        pending = null;
+        shellIn.type = 'text';
+        setSessionLabel();
+        print(['password: ********']);
+        signIn(loginEmail, password);
+        loginEmail = '';
+        return;
+      }
+
+      const cmdLine = raw.trim();
+      const d = document.createElement('div');
+      d.className = 'line';
+      d.innerHTML = '<span class="ps">' + esc(shellPrompt.textContent) + '</span> ' + esc(cmdLine);
+      shellOut.appendChild(d);
+      setSessionLabel();
+      if (!cmdLine) return;
+
+      const [cmd, ...args] = cmdLine.split(/\s+/);
+      const fn = commands[cmd.toLowerCase()];
+      if (!fn) { print(['command not found: ' + cmd, 'type help to see commands'], 'err'); return; }
+      const res = fn(args);
+      if (res && res.length) print(res, cmd.toLowerCase() === 'open' ? 'ok' : '');
+      shellOut.scrollTop = shellOut.scrollHeight;
+    });
+
+    /* ===== start: load the routine, restore a rep's session, keep the HUD live ===== */
+    (async function init() {
+      await loadSlots();
+      if (sb) {
+        const { data } = await sb.auth.getSession();
+        if (data && data.session) await loadRole(data.session.user);
+      }
+      setInterval(renderHud, 30000);
+    })();
+  </script>
+</body>
+</html>

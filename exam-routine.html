@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>exam routine · neurox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Cinzel:wght@600;800&family=Share+Tech+Mono&display=swap">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    /* ===== neon red nebula theme ===== */
+    :root {
+      --bg: #0a0407;
+      --win: #140810;
+      --win-2: #1c0b14;
+      --bar: #2a0c18;
+      --accent: #ff2d55;
+      --accent-hi: #ff8fa8;
+      --accent-lo: #5a0f22;
+      --neb-a: rgba(225, 29, 72, .36);
+      --neb-b: rgba(124, 10, 44, .38);
+      --ink: #fff0f3;
+      --ink-dim: #d0a3b0;
+      --edge: rgba(255, 45, 85, .45);
+      --edge-soft: rgba(255, 45, 85, .16);
+      --ease: cubic-bezier(.2, .7, .2, 1);
+      color-scheme: dark;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      color: var(--ink);
+      font-family: 'Barlow', system-ui, sans-serif;
+      background: var(--bg);
+      overflow-x: hidden;
+    }
+    a { color: var(--accent-hi); }
+    :focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 3px; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    .hidden { display: none !important; }
+    .spacer { flex: 1; }
+
+    /* ---------- nebula, stars, scanline ---------- */
+    .nebula {
+      position: fixed; inset: -25%; z-index: -2; pointer-events: none;
+      background:
+        radial-gradient(circle at 28% 34%, var(--neb-a), transparent 42%),
+        radial-gradient(circle at 74% 60%, var(--neb-b), transparent 45%),
+        radial-gradient(circle at 50% 100%, rgba(225, 29, 72, .28), transparent 50%);
+      filter: blur(36px);
+      animation: drift 20s ease-in-out infinite alternate;
+    }
+    .stars {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background-image:
+        radial-gradient(1px 1px at 18px 28px, #fff, transparent),
+        radial-gradient(1px 1px at 96px 120px, #ffd6de, transparent),
+        radial-gradient(1.5px 1.5px at 170px 64px, #fff, transparent),
+        radial-gradient(1px 1px at 210px 170px, #ffb3c1, transparent);
+      background-size: 240px 200px;
+      animation: twinkle 4.5s ease-in-out infinite alternate;
+    }
+    body::after {
+      content: ""; position: fixed; left: 0; top: -140px; width: 100%; height: 140px;
+      background: linear-gradient(to bottom, transparent, rgba(255, 143, 168, .07), transparent);
+      pointer-events: none; z-index: 30;
+      animation: scanline 9s linear infinite;
+    }
+    @keyframes drift { from { transform: translate3d(-2%, -1%, 0) scale(1); } to { transform: translate3d(3%, 2%, 0) scale(1.08); } }
+    @keyframes twinkle { from { opacity: .35; } to { opacity: .9; } }
+    @keyframes scanline { to { top: 100vh; } }
+    @keyframes flicker { 0%, 88%, 92%, 100% { opacity: 1; } 90%, 94% { opacity: .55; } }
+    @keyframes rise { from { opacity: 0; filter: blur(6px); transform: translateY(14px) scale(.985); } to { opacity: 1; filter: none; transform: none; } }
+    @keyframes slide { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+    @keyframes drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+    @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+    @keyframes pulse { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+    @keyframes speed { to { background-position: 220px 0; } }
+    @keyframes blink { to { visibility: hidden; } }
+    @keyframes bang {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 10px var(--accent); }
+      50% { transform: scale(1.18); box-shadow: 0 0 28px var(--accent); }
+    }
+    @keyframes pressure { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.5); } }
+
+    /* ---------- window and HUD corners ---------- */
+    .window {
+      position: relative;
+      width: min(1200px, 100%);
+      background: linear-gradient(180deg, var(--win-2), var(--win) 70%);
+      border: 1px solid var(--edge);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .6), 0 0 40px rgba(255, 45, 85, .14);
+      animation: rise .8s var(--ease) both;
+      overflow: hidden;
+    }
+    .hud { position: relative; }
+    .hud::before, .hud::after {
+      content: ""; position: absolute; width: 18px; height: 18px;
+      border: 2px solid var(--accent-hi); pointer-events: none; z-index: 2;
+    }
+    .hud::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+    .hud::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+    .window.hud::before, .window.hud::after { width: 26px; height: 26px; }
+    .window.hud::before { top: 0; left: 0; }
+    .window.hud::after { bottom: 0; right: 0; }
+
+    .titlebar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px 8px 12px;
+      background: linear-gradient(90deg, var(--bar), rgba(42, 12, 24, .4));
+      border-bottom: 1px solid var(--edge-soft);
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em;
+      color: var(--ink-dim); user-select: none;
+    }
+    .titlebar .title { color: var(--accent-hi); }
+    .wbtns { display: inline-flex; gap: 6px; }
+    .wbtns button {
+      width: 18px; height: 16px; border: 1px solid var(--edge);
+      font-size: 10px; line-height: 14px; color: var(--ink-dim);
+      transition: background .2s, color .2s;
+    }
+    .wbtns button:hover { background: rgba(255, 45, 85, .25); color: var(--ink); }
+    .wbtns .close:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* ---------- header ---------- */
+    .page-head { position: relative; padding: 24px 24px 18px; overflow: hidden; }
+    .page-head::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .6;
+      background: repeating-linear-gradient(100deg, transparent 0 18px, rgba(255, 143, 168, .07) 18px 19px);
+      animation: speed 5s linear infinite;
+    }
+    .kicker {
+      position: relative;
+      font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .24em;
+      color: var(--accent-hi);
+    }
+    .kicker::after { content: "_"; margin-left: 2px; animation: blink 1s steps(2) infinite; }
+    .page-title {
+      position: relative;
+      font-family: 'Cinzel', Georgia, serif; font-weight: 800;
+      font-size: 50px; line-height: 1; letter-spacing: .06em; margin-top: 10px;
+      background: linear-gradient(100deg, var(--accent-hi), var(--accent) 50%, var(--accent-lo));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: flicker 6s ease-in-out infinite;
+    }
+    .page-title::before, .page-title::after {
+      content: attr(data-text); position: absolute; inset: 0;
+      background: inherit; -webkit-background-clip: text; background-clip: text;
+      color: transparent; opacity: 0; pointer-events: none;
+    }
+    .page-title::before { animation: glitch-a 5s steps(1) infinite; }
+    .page-title::after { animation: glitch-b 5s steps(1) infinite; }
+    @keyframes glitch-a {
+      0%, 92%, 100% { opacity: 0; transform: none; }
+      93% { opacity: .7; transform: translate(-3px, 0); }
+      95% { opacity: .7; transform: translate(3px, 1px); }
+      97% { opacity: 0; }
+    }
+    @keyframes glitch-b {
+      0%, 90%, 100% { opacity: 0; }
+      91% { opacity: .5; transform: translate(3px, -1px); filter: hue-rotate(40deg); }
+      94% { opacity: .5; transform: translate(-2px, 1px); }
+      96% { opacity: 0; }
+    }
+    .page-sub { position: relative; margin-top: 10px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); }
+
+    /* ---------- HUD strip ---------- */
+    .hud-strip {
+      position: relative;
+      display: grid; grid-template-columns: 1fr 1.4fr 1fr;
+      margin-top: 18px;
+      border: 1px solid var(--edge-soft); background: rgba(12, 4, 8, .7);
+    }
+    .hud-cell {
+      min-width: 0; padding: 10px 14px;
+      border-right: 1px solid var(--edge-soft);
+      font-family: 'Share Tech Mono', monospace; font-size: 13px; letter-spacing: .06em;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .hud-cell:last-child { border-right: 0; }
+    .hud-cell .lbl {
+      display: block; font-size: 10px; letter-spacing: .2em; text-transform: uppercase;
+      color: var(--accent-hi); margin-bottom: 4px;
+    }
+    .pressure-bar {
+      height: 10px; margin-top: 6px; position: relative;
+      background: rgba(255, 45, 85, .1); border: 1px solid var(--edge-soft); overflow: hidden;
+    }
+    .pressure-fill {
+      position: absolute; inset: 0 auto 0 0; width: 0;
+      background: linear-gradient(90deg, var(--accent-lo), var(--accent), var(--accent-hi));
+      box-shadow: 0 0 calc(10px + var(--p, 0) * 30px) var(--accent);
+      transition: width 1s var(--ease);
+      animation: pressure 1.8s ease-in-out infinite;
+    }
+
+    /* ---------- layout and panels ---------- */
+    .layout {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      gap: 16px; padding: 18px 24px 22px;
+    }
+    .left-col, .right-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+    .panel { position: relative; background: rgba(12, 4, 8, .6); border: 1px solid var(--edge-soft); padding: 14px 16px 16px; }
+    .panel-head {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .16em; text-transform: uppercase;
+      color: var(--accent-hi);
+    }
+    .hint { font-family: 'Barlow', system-ui, sans-serif; font-size: 12px; letter-spacing: normal; text-transform: none; color: var(--ink-dim); }
+
+    /* ---------- calendar ---------- */
+    .cal-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .cal-nav .nav-btn { width: 30px; height: 28px; border: 1px solid var(--edge); color: var(--accent-hi); transition: background .2s, box-shadow .2s; }
+    .cal-nav .nav-btn:hover { background: rgba(255, 45, 85, .2); box-shadow: 0 0 12px var(--accent); }
+    #calTitle { flex: 1; text-align: center; font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .16em; color: var(--ink); }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .dow { font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: .1em; color: var(--ink-dim); text-align: center; padding: 4px 0; }
+    .day {
+      position: relative; aspect-ratio: 1;
+      display: grid; place-items: center;
+      font-family: 'Share Tech Mono', monospace; font-size: 13px; color: var(--ink);
+      background: rgba(255, 45, 85, .04);
+      border: 1px solid transparent;
+      transition: background .25s, border-color .25s, box-shadow .25s, transform .2s;
+    }
+    .day:hover { border-color: var(--accent); box-shadow: 0 0 14px rgba(255, 45, 85, .35); transform: translateY(-1px); }
+    .day.today { border-color: var(--accent-hi); }
+    .day.sel { background: var(--accent); color: #fff; box-shadow: 0 0 18px var(--accent); }
+    /* an exam day glows with its heat: 0 = faint, 1 = full neon */
+    .day.exam {
+      border-color: rgba(255, 45, 85, calc(.25 + var(--heat, 0) * .75));
+      background: rgba(255, 45, 85, calc(.06 + var(--heat, 0) * .4));
+      box-shadow: 0 0 calc(var(--heat, 0) * 22px) rgba(255, 45, 85, calc(var(--heat, 0) * .7));
+    }
+    .day.exam.sel { background: var(--accent); }
+    .day .dots { position: absolute; bottom: 5px; left: 0; right: 0; display: flex; justify-content: center; gap: 3px; }
+    .dot { width: 5px; height: 5px; background: var(--accent); box-shadow: 0 0 6px var(--accent); transform: rotate(45deg); }
+
+    /* ---------- seven day chart ---------- */
+    .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 220px; align-items: end; }
+    .wk { display: flex; flex-direction: column; align-items: center; height: 100%; gap: 6px; }
+    .wk-val { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: var(--accent-hi); min-height: 14px; }
+    .wk-bar {
+      position: relative; width: 100%; flex: 1;
+      display: flex; align-items: flex-end;
+      background: linear-gradient(to top, rgba(255, 45, 85, .06), transparent);
+      border: 1px solid var(--edge-soft);
+    }
+    .wk-fill {
+      width: 100%;
+      background: linear-gradient(to top, var(--accent-lo), var(--accent) 70%, var(--accent-hi));
+      box-shadow: 0 0 calc(8px + var(--heat, 0) * 30px) rgba(255, 45, 85, calc(.3 + var(--heat, 0) * .6));
+      transform-origin: bottom;
+      animation: grow .9s var(--ease) both;
+      animation-delay: calc(var(--i, 0) * 90ms);
+    }
+    .wk.urgent .wk-fill { animation: grow .9s var(--ease) both, pulse 1.4s ease-in-out infinite; }
+    .wk.today .wk-lbl { color: var(--accent-hi); }
+    .wk-lbl { font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: .08em; color: var(--ink-dim); text-align: center; white-space: nowrap; }
+
+    /* ---------- exam cards: glow grows as the exam nears ---------- */
+    .exam-card {
+      position: relative;
+      padding: 14px 16px; margin-bottom: 12px;
+      background: linear-gradient(90deg, rgba(255, 45, 85, calc(.04 + var(--heat) * .16)), rgba(10, 4, 7, .6));
+      border: 1px solid rgba(255, 45, 85, calc(.2 + var(--heat) * .8));
+      box-shadow:
+        0 0 calc(6px + var(--heat) * 34px) rgba(255, 45, 85, calc(.1 + var(--heat) * .6)),
+        inset 0 0 calc(var(--heat) * 24px) rgba(255, 45, 85, calc(var(--heat) * .25));
+      animation: slide .6s var(--ease) both;
+      animation-delay: calc(var(--i, 0) * 80ms);
+      transition: transform .3s var(--ease);
+    }
+    .exam-card:hover { transform: translateX(4px); }
+    .exam-card.past { opacity: .45; filter: grayscale(.6); }
+    .exam-card .top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .12em; }
+    .exam-card .date { color: var(--accent-hi); }
+    .exam-card .when { padding: 2px 7px; border: 1px solid currentColor; text-transform: uppercase; color: var(--accent-hi); }
+    .exam-card .subj { margin-top: 8px; font-size: 19px; font-weight: 600; color: #fff; line-height: 1.25; text-shadow: 0 0 calc(var(--heat) * 16px) rgba(255, 45, 85, .9); }
+    .exam-card .meta { margin-top: 4px; font-size: 13px; color: var(--ink-dim); }
+    .exam-card .notes { margin-top: 6px; font-size: 13.5px; line-height: 1.5; color: var(--ink-dim); white-space: pre-wrap; }
+    .exam-card .acts { display: flex; gap: 8px; margin-top: 10px; }
+    /* the warning mark: diamond with "!" inside, pulsing faster as the exam nears */
+    .bang {
+      position: absolute; top: -10px; right: -8px;
+      width: 32px; height: 32px; display: grid; place-items: center;
+      background: var(--accent); color: #fff;
+      font-family: 'Share Tech Mono', monospace; font-size: 20px; font-weight: 700; line-height: 1;
+      clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+      animation: bang 1.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .bang.hot { animation-duration: .8s; }
+    .empty {
+      padding: 26px 0; text-align: center;
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em; color: var(--ink-dim);
+    }
+
+    /* ---------- buttons and forms ---------- */
+    .btn {
+      position: relative; overflow: hidden;
+      font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase;
+      padding: 8px 12px; border: 1px solid var(--edge-soft); color: var(--ink-dim);
+      transition: color .2s, border-color .2s, box-shadow .25s;
+    }
+    .btn:hover { color: var(--accent-hi); border-color: var(--accent-hi); }
+    .btn.primary { background: linear-gradient(90deg, var(--accent), var(--accent-lo)); color: #fff; border-color: transparent; box-shadow: 0 0 14px rgba(255, 45, 85, .5); }
+    .btn.primary:hover { color: #fff; box-shadow: 0 0 24px rgba(255, 45, 85, .85); }
+    .btn.danger:hover { color: #fff; background: var(--accent-lo); border-color: var(--accent); }
+    .btn:disabled { opacity: .5; cursor: wait; }
+    .btn.small { padding: 4px 8px; font-size: 10.5px; }
+    .form-wrap { margin-bottom: 14px; padding: 14px; background: rgba(10, 4, 7, .75); border: 1px solid var(--edge-soft); animation: drop .35s var(--ease) both; }
+    .exam-form { display: grid; gap: 10px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field {
+      display: grid; gap: 6px;
+      font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim);
+    }
+    .field input, .field textarea {
+      font: 15px 'Barlow', system-ui, sans-serif; letter-spacing: normal; text-transform: none;
+      color: var(--ink); background: rgba(10, 4, 7, .9);
+      border: 1px solid var(--edge-soft); padding: 9px 10px; outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .field input:focus, .field textarea:focus { border-color: var(--accent-hi); box-shadow: 0 0 0 3px rgba(255, 143, 168, .15); }
+    .field textarea { min-height: 80px; resize: vertical; }
+    .form-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+    .status-line {
+      min-height: 30px; padding: 8px 24px;
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .06em; color: var(--ink-dim);
+    }
+    .status-line.err { color: var(--accent); }
+    .status-line.ok { color: var(--accent-hi); }
+
+    /* ---------- shell (floating) ---------- */
+    .win-shell.floating { position: fixed; right: 16px; bottom: 72px; z-index: 45; width: min(440px, calc(100vw - 32px)); }
+    .shell-body {
+      height: 260px; overflow-y: auto; padding: 12px 14px 6px;
+      font-family: 'Share Tech Mono', monospace; font-size: 12.5px; line-height: 1.65;
+      color: var(--ink-dim); background: rgba(10, 4, 7, .85);
+    }
+    .shell-body .line { white-space: pre-wrap; word-break: break-word; }
+    .ps { color: var(--accent-hi); }
+    .ok { color: var(--accent-hi); }
+    .err { color: var(--accent); }
+    .shell-input-row {
+      display: flex; align-items: center; gap: 8px; padding: 0 14px 12px;
+      background: rgba(10, 4, 7, .85); font-family: 'Share Tech Mono', monospace; font-size: 12.5px;
+    }
+    .shell-input {
+      flex: 1; min-width: 0; background: transparent; border: 0; outline: none;
+      font: inherit; color: var(--ink); caret-color: var(--accent-hi);
+    }
+
+    /* ---------- start menu and taskbar ---------- */
+    .start-menu {
+      position: fixed; left: 8px; bottom: 58px; z-index: 35;
+      width: min(290px, calc(100vw - 16px));
+      background: linear-gradient(180deg, var(--win-2), var(--win));
+      border: 1px solid var(--edge);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, .6), 0 0 26px rgba(255, 45, 85, .2);
+      padding: 8px 0; animation: rise .25s var(--ease) both;
+    }
+    .start-menu .head { padding: 8px 14px 10px; border-bottom: 1px solid var(--edge-soft); font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .16em; color: var(--accent-hi); }
+    .start-menu button, .start-menu a {
+      display: flex; width: 100%; align-items: center; gap: 12px;
+      padding: 9px 14px; text-align: left; text-decoration: none; color: var(--ink); font-size: 14px;
+      transition: background .2s, color .2s;
+    }
+    .start-menu button:hover, .start-menu a:hover { background: rgba(255, 45, 85, .15); color: var(--accent-hi); }
+    .start-menu .dot { width: 8px; height: 8px; background: var(--accent); box-shadow: 0 0 8px var(--accent); flex: none; transform: none; }
+    .start-menu .sep { height: 1px; background: var(--edge-soft); margin: 6px 0; }
+    .taskbar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+      height: calc(56px + env(safe-area-inset-bottom));
+      padding: 0 10px env(safe-area-inset-bottom);
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(12, 4, 8, .92);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--edge);
+      font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .1em;
+      overflow-x: auto;
+    }
+    .start-btn {
+      flex: none; padding: 7px 16px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-lo));
+      color: #fff; letter-spacing: .18em; box-shadow: 0 0 14px rgba(255, 45, 85, .5);
+    }
+    .tb-sep { width: 1px; height: 26px; background: var(--edge-soft); flex: none; }
+    .tb-link { flex: none; padding: 6px 10px; text-decoration: none; color: var(--ink-dim); border: 1px solid transparent; transition: color .2s, border-color .2s; }
+    .tb-link:hover { color: var(--accent-hi); border-color: var(--edge-soft); }
+    .tb-task { flex: none; padding: 6px 12px; border: 1px solid var(--edge-soft); color: var(--ink-dim); transition: color .2s, border-color .2s, background .2s; }
+    .tb-task:hover { color: var(--accent-hi); border-color: var(--accent-hi); }
+    .tb-task.on { color: #fff; background: var(--accent); border-color: var(--accent); }
+    .tb-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+    .help-btn {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 1px solid var(--edge); color: var(--accent-hi);
+      display: grid; place-items: center; font-size: 14px; transition: box-shadow .2s, color .2s;
+    }
+    .help-btn:hover { box-shadow: 0 0 12px var(--accent); color: var(--ink); }
+    .who { color: var(--accent-hi); }
+
+    /* ---------- phones and small tablets ---------- */
+    @media (max-width: 899px) {
+      .layout { grid-template-columns: 1fr; padding: 14px 14px 20px; }
+      .page-head { padding: 18px 16px 14px; }
+      .hud-strip { grid-template-columns: 1fr; }
+      .hud-cell { border-right: 0; border-bottom: 1px solid var(--edge-soft); }
+      .hud-cell:last-child { border-bottom: 0; }
+      .week { height: 180px; }
+      .tb-link, .tb-task { padding: 10px 12px; }
+      .start-btn { padding: 10px 18px; }
+      .help-btn { width: 38px; height: 38px; }
+      .start-menu { bottom: calc(64px + env(safe-area-inset-bottom)); }
+      .shell-body { height: 240px; font-size: 13px; }
+      .shell-input { font-size: 16px; }   /* 16px stops iPhones zooming in on focus */
+      .win-shell.floating { left: 12px; right: 12px; width: auto; bottom: calc(68px + env(safe-area-inset-bottom)); }
+    }
+    @media (max-width: 620px) {
+      .page-title { font-size: 38px; }
+      .form-row { grid-template-columns: 1fr; }
+      .cal-grid { gap: 4px; }
+      .wk-lbl { font-size: 9.5px; }
+      .status-line { padding: 8px 16px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="nebula" aria-hidden="true"></div>
+  <div class="stars" aria-hidden="true"></div>
+
+  <div class="desktop" id="desktop" style="position:relative; min-height:100vh; padding:56px 16px 96px; display:flex; justify-content:center; align-items:flex-start;">
+
+    <!-- exam routine window -->
+    <section class="window hud" data-win="exams" aria-label="Exam routine">
+      <div class="titlebar">
+        <span class="title">exams.dir</span>
+        <span class="spacer"></span>
+        <span class="wbtns"><button class="min" aria-label="Hide" type="button">–</button><button class="max" aria-label="Maximise" type="button">□</button><button class="close" aria-label="Hide" type="button">×</button></span>
+      </div>
+
+      <header class="page-head">
+        <p class="kicker">// cse-03 · exam routine</p>
+        <h1 class="page-title" data-text="EXAM ROUTINE">EXAM ROUTINE</h1>
+        <p class="page-sub">The closer an exam gets, the more it burns. Diamonds mark exams within a week.</p>
+        <div class="hud-strip">
+          <div class="hud-cell"><span class="lbl">today</span><span id="todayLbl">—</span></div>
+          <div class="hud-cell"><span class="lbl">next exam</span><span id="nextLbl">—</span>
+            <div class="pressure-bar" aria-hidden="true"><div class="pressure-fill" id="pressureFill"></div></div>
+          </div>
+          <div class="hud-cell"><span class="lbl">upcoming</span><span id="upcomingCount">0</span></div>
+        </div>
+      </header>
+
+      <div class="layout">
+        <div class="left-col">
+          <div class="panel hud">
+            <div class="cal-nav">
+              <button class="nav-btn" id="prevMonth" type="button" aria-label="Previous month">‹</button>
+              <span id="calTitle"></span>
+              <button class="nav-btn" id="nextMonth" type="button" aria-label="Next month">›</button>
+            </div>
+            <div class="cal-grid" id="calGrid"></div>
+          </div>
+
+          <div class="panel hud">
+            <div class="panel-head"><span id="dayTitle">—</span></div>
+            <div id="dayList"></div>
+          </div>
+        </div>
+
+        <div class="right-col">
+          <div class="panel hud">
+            <div class="panel-head"><span>next 7 days</span><span class="spacer"></span><span class="hint">exams per day</span></div>
+            <div class="week" id="weekChart"></div>
+          </div>
+
+          <div class="panel hud">
+            <div class="panel-head">
+              <span>upcoming</span>
+              <span class="spacer"></span>
+              <button class="btn primary small hidden" id="newBtn" type="button">+ add exam</button>
+            </div>
+            <div class="form-wrap hidden" id="formWrap">
+              <form class="exam-form" id="examForm" autocomplete="off">
+                <label class="field">subject<input id="subjIn" type="text" maxlength="120" required></label>
+                <div class="form-row">
+                  <label class="field">date<input id="dateIn" type="date" required></label>
+                  <label class="field">start<input id="startIn" type="time"></label>
+                </div>
+                <label class="field">room<input id="roomIn" type="text" maxlength="40"></label>
+                <label class="field">notes<textarea id="notesIn" maxlength="1000"></textarea></label>
+                <div class="form-actions">
+                  <button class="btn" id="cancelBtn" type="button">cancel</button>
+                  <button class="btn primary" id="saveBtn" type="submit">save</button>
+                </div>
+              </form>
+            </div>
+            <div id="upcomingList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-line" id="statusLine" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- shell (floating) -->
+    <section class="window win-shell floating hidden" data-win="shell" aria-label="Shell">
+      <div class="titlebar">
+        <span class="title">shell.exe</span>
+        <span class="spacer"></span>
+        <span id="whoLabel">guest</span>
+        <span class="wbtns"><button class="min" aria-label="Hide" type="button">–</button><button class="max" aria-label="Maximise" type="button">□</button><button class="close" aria-label="Hide" type="button">×</button></span>
+      </div>
+      <div class="shell-body" id="shellOut" role="log" aria-live="polite">
+        <div class="line"><span class="ok">neurox shell ready.</span> type <span class="ps">help</span> for commands.</div>
+      </div>
+      <form class="shell-input-row" id="shellForm" autocomplete="off">
+        <span class="ps" id="shellPrompt">guest $</span>
+        <input class="shell-input" id="shellIn" type="text" aria-label="Shell input" spellcheck="false">
+      </form>
+    </section>
+  </div>
+
+  <!-- start menu -->
+  <div class="start-menu hidden" id="startMenu" role="menu">
+    <div class="head">NEUROX // CSE-03</div>
+    <button data-open="shell" role="menuitem" type="button"><span class="dot"></span>shell.exe</button>
+    <div class="sep"></div>
+    <a href="homepage.html" role="menuitem"><span class="dot"></span>Home</a>
+    <a href="notices.html" role="menuitem"><span class="dot"></span>Notice Board</a>
+    <a href="routine.html" role="menuitem"><span class="dot"></span>Class Routine</a>
+    <a href="exam-routine.html" role="menuitem"><span class="dot"></span>Exam Routine</a>
+    <a href="documents.html" role="menuitem"><span class="dot"></span>Documents / PDF</a>
+  </div>
+
+  <!-- taskbar -->
+  <footer class="taskbar">
+    <button class="start-btn" id="startBtn" aria-expanded="false" aria-controls="startMenu" type="button">START</button>
+    <span class="tb-sep"></span>
+    <a class="tb-link" href="homepage.html">home</a>
+    <a class="tb-link" href="notices.html">notices</a>
+    <a class="tb-link" href="routine.html">routine</a>
+    <a class="tb-link" href="exam-routine.html">exams</a>
+    <a class="tb-link" href="documents.html">docs</a>
+    <span class="tb-sep"></span>
+    <button class="tb-task on" data-target="exams" type="button">exams.dir</button>
+    <button class="tb-task" data-target="shell" type="button">shell.exe</button>
+    <div class="tb-right">
+      <span class="who" id="taskWho">guest</span>
+      <button class="help-btn" id="helpBtn" aria-label="Show shell help" title="shell help" type="button">?</button>
+    </div>
+  </footer>
+
+  <script>
+    /* ===== Supabase: fill these in once your project exists ===== */
+    const SUPABASE_URL = 'YOUR_PROJECT_URL';
+    const SUPABASE_KEY = 'YOUR_ANON_KEY';   // public anon key only, never the service key
+    const sb = (window.supabase && !SUPABASE_URL.startsWith('YOUR_'))
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+      : null;
+
+    /* ===== data ===== */
+    const HORIZON = 21;   // days over which an exam's glow builds from faint to full
+    const HOT_DAYS = 7;   // within this many days an exam gets the "!" mark
+    /* shown only until Supabase is connected; dates are made relative to today */
+    const SAMPLE = [
+      { id: 'e1', subject: 'Database systems', exam_date: plusDays(3), start_time: '10:00', room: 'Hall A', notes: 'Sample notes: bring your ID card.' },
+      { id: 'e2', subject: 'Algorithms', exam_date: plusDays(9), start_time: '09:00', room: 'Hall B', notes: '' },
+      { id: 'e3', subject: 'Operating systems', exam_date: plusDays(22), start_time: '14:00', room: 'Hall A', notes: 'Sample notes.' }
+    ];
+    function plusDays(n) { return ymd(addDays(startOfDay(new Date()), n)); }
+
+    let exams = [];
+    let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    let selected = startOfDay(new Date());
+    let canEdit = false;
+    let session = null;
+    let pending = null;
+    let loginEmail = '';
+    let editingId = null;
+
+    /* ===== helpers ===== */
+    const $ = id => document.getElementById(id);
+    function h(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+    function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+    function parseYmd(key) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); }
+    function daysUntil(key) { return Math.round((parseYmd(key) - startOfDay(new Date())) / 864e5); }
+    function heatOf(days) {
+      if (days < 0) return 0;
+      return Math.max(0.12, 1 - days / HORIZON);
+    }
+    function whenLabel(days) {
+      if (days < 0) return 'done';
+      if (days === 0) return 'today';
+      if (days === 1) return 'tomorrow';
+      return 'in ' + days + ' days';
+    }
+    function fmtTime(t) {
+      if (!t) return '';
+      const [hh, mm] = t.split(':').map(Number);
+      return ((hh + 11) % 12 + 1) + ':' + pad(mm) + ' ' + (hh >= 12 ? 'pm' : 'am');
+    }
+    function fmtDate(key) {
+      return parseYmd(key).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase();
+    }
+    function examsOn(key) { return exams.filter(e => e.exam_date === key); }
+    function maxHeatOn(key) {
+      const list = examsOn(key);
+      return list.length ? Math.max(...list.map(e => heatOf(daysUntil(e.exam_date)))) : 0;
+    }
+    function setStatus(msg, cls) {
+      $('statusLine').textContent = msg;
+      $('statusLine').className = 'status-line' + (cls ? ' ' + cls : '');
+    }
+
+    /* ===== HUD ===== */
+    function nextExam() {
+      const upcoming = exams.filter(e => daysUntil(e.exam_date) >= 0)
+        .sort((a, b) => (a.exam_date + (a.start_time || '')).localeCompare(b.exam_date + (b.start_time || '')));
+      return upcoming[0] || null;
+    }
+    function renderHud() {
+      const now = new Date();
+      $('todayLbl').textContent = now.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase();
+      const nx = nextExam();
+      if (nx) {
+        const days = daysUntil(nx.exam_date);
+        $('nextLbl').textContent = nx.subject + ' · ' + whenLabel(days);
+        $('pressureFill').style.width = (heatOf(days) * 100) + '%';
+        $('pressureFill').style.setProperty('--p', heatOf(days).toFixed(2));
+      } else {
+        $('nextLbl').textContent = 'no upcoming exams';
+        $('pressureFill').style.width = '0%';
+      }
+      $('upcomingCount').textContent = exams.filter(e => daysUntil(e.exam_date) >= 0).length;
+    }
+
+    /* ===== calendar ===== */
+    function renderCalendar() {
+      $('calTitle').textContent = calMonth.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }).toUpperCase();
+      const grid = $('calGrid');
+      grid.innerHTML = '';
+      ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].forEach(x => grid.appendChild(h('div', 'dow', x)));
+
+      const y = calMonth.getFullYear(), m = calMonth.getMonth();
+      const lead = new Date(y, m, 1).getDay();
+      const total = new Date(y, m + 1, 0).getDate();
+      for (let i = 0; i < lead; i++) grid.appendChild(h('div'));
+
+      const todayKey = ymd(new Date());
+      const selKey = ymd(selected);
+      for (let d = 1; d <= total; d++) {
+        const date = new Date(y, m, d);
+        const key = ymd(date);
+        const count = examsOn(key).length;
+        const b = h('button', 'day', String(d));
+        b.type = 'button';
+        b.setAttribute('aria-label', date.toDateString() + (count ? ', ' + count + ' exam' + (count > 1 ? 's' : '') : ''));
+        if (key === todayKey) b.classList.add('today');
+        if (key === selKey) b.classList.add('sel');
+        if (count) {
+          b.classList.add('exam');
+          b.style.setProperty('--heat', maxHeatOn(key).toFixed(2));
+          const dots = h('span', 'dots');
+          for (let k = 0; k < Math.min(count, 3); k++) dots.appendChild(h('span', 'dot'));
+          b.appendChild(dots);
+        }
+        b.addEventListener('click', () => { selected = date; renderCalendar(); renderDay(); });
+        grid.appendChild(b);
+      }
+    }
+
+    /* ===== seven day chart: each bar's height and glow follow the exams on that day ===== */
+    function renderWeek() {
+      const wrap = $('weekChart');
+      wrap.innerHTML = '';
+      const today = startOfDay(new Date());
+      [0, 1, 2, 3, 4, 5, 6].forEach((i, idx) => {
+        const d = addDays(today, i);
+        const key = ymd(d);
+        const count = examsOn(key).length;
+        const heat = maxHeatOn(key);
+        const col = h('div', 'wk' + (heat >= 0.7 ? ' urgent' : '') + (i === 0 ? ' today' : ''));
+        col.appendChild(h('span', 'wk-val', count ? String(count) : ''));
+        const bar = h('div', 'wk-bar');
+        const fill = h('div', 'wk-fill');
+        fill.style.height = count ? Math.max(12, heat * 100) + '%' : '0%';
+        fill.style.setProperty('--i', idx);
+        fill.style.setProperty('--heat', heat.toFixed(2));
+        bar.appendChild(fill);
+        col.appendChild(bar);
+        col.appendChild(h('span', 'wk-lbl', DAY_NAMES_SHORT(d) + ' ' + d.getDate()));
+        wrap.appendChild(col);
+      });
+    }
+    function DAY_NAMES_SHORT(d) { return d.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase(); }
+
+    /* ===== exam cards ===== */
+    function examCard(e, i) {
+      const days = daysUntil(e.exam_date);
+      const heat = heatOf(days);
+      const el = h('article', 'exam-card' + (days < 0 ? ' past' : ''));
+      el.style.setProperty('--i', i);
+      el.style.setProperty('--heat', heat.toFixed(2));
+
+      if (days >= 0 && days <= HOT_DAYS) {
+        const bang = h('span', 'bang' + (days <= 3 ? ' hot' : ''), '!');
+        bang.setAttribute('aria-label', 'exam soon');
+        el.appendChild(bang);
+      }
+
+      const top = h('div', 'top');
+      top.appendChild(h('span', 'date', fmtDate(e.exam_date)));
+      top.appendChild(h('span', 'when', whenLabel(days)));
+      el.appendChild(top);
+      el.appendChild(h('div', 'subj', e.subject));
+      const meta = [fmtTime(e.start_time), e.room ? 'room ' + e.room : ''].filter(Boolean).join(' · ');
+      if (meta) el.appendChild(h('div', 'meta', meta));
+      if (e.notes) el.appendChild(h('div', 'notes', e.notes));
+
+      if (canEdit) {
+        const acts = h('div', 'acts');
+        const b1 = h('button', 'btn small', 'edit'); b1.type = 'button';
+        b1.addEventListener('click', () => openForm(e));
+        const b2 = h('button', 'btn small danger', 'delete'); b2.type = 'button';
+        b2.addEventListener('click', () => removeExam(e));
+        acts.append(b1, b2);
+        el.appendChild(acts);
+      }
+      return el;
+    }
+
+    /* ===== day list and upcoming list ===== */
+    function renderDay() {
+      const key = ymd(selected);
+      $('dayTitle').textContent = 'exams on ' + fmtDate(key);
+      const list = $('dayList');
+      list.innerHTML = '';
+      const items = examsOn(key);
+      if (!items.length) { list.appendChild(h('div', 'empty', 'no exams this day.')); return; }
+      items.forEach((e, i) => list.appendChild(examCard(e, i)));
+    }
+    function renderUpcoming() {
+      const list = $('upcomingList');
+      list.innerHTML = '';
+      const upcoming = exams.filter(e => daysUntil(e.exam_date) >= 0)
+        .sort((a, b) => (a.exam_date + (a.start_time || '')).localeCompare(b.exam_date + (b.start_time || '')));
+      if (!upcoming.length) { list.appendChild(h('div', 'empty', 'no upcoming exams.')); return; }
+      upcoming.forEach((e, i) => list.appendChild(examCard(e, i)));
+    }
+    function renderAll() { renderCalendar(); renderDay(); renderWeek(); renderUpcoming(); renderHud(); }
+
+    /* ===== data load and save ===== */
+    async function loadExams() {
+      if (!sb) {
+        exams = SAMPLE.map(x => ({ ...x }));
+        setStatus('sample exams · connect supabase to load the real ones');
+      } else {
+        const { data, error } = await sb.from('exams').select('*').order('exam_date').order('start_time');
+        if (error) { exams = []; setStatus('could not load exams: ' + error.message, 'err'); }
+        else { exams = data || []; setStatus(canEdit ? 'signed in as ' + session.role : 'read-only · log in with the shell to edit'); }
+      }
+      renderAll();
+    }
+    function openForm(e) {
+      editingId = e ? e.id : null;
+      $('examForm').reset();
+      $('saveBtn').textContent = e ? 'update' : 'save';
+      if (e) {
+        $('subjIn').value = e.subject;
+        $('dateIn').value = e.exam_date;
+        $('startIn').value = e.start_time ? e.start_time.slice(0, 5) : '';
+        $('roomIn').value = e.room || '';
+        $('notesIn').value = e.notes || '';
+      } else {
+        $('dateIn').value = ymd(selected);
+      }
+      $('formWrap').classList.remove('hidden');
+      $('subjIn').focus();
+    }
+    function closeForm() {
+      editingId = null;
+      $('examForm').reset();
+      $('formWrap').classList.add('hidden');
+    }
+    async function saveExam(ev) {
+      ev.preventDefault();
+      if (!sb || !canEdit) return;
+      const row = {
+        subject: $('subjIn').value.trim(),
+        exam_date: $('dateIn').value,
+        start_time: $('startIn').value || null,
+        room: $('roomIn').value.trim(),
+        notes: $('notesIn').value.trim()
+      };
+      if (!row.subject || !row.exam_date) { setStatus('subject and date are needed', 'err'); return; }
+      const q = editingId
+        ? sb.from('exams').update(row).eq('id', editingId)
+        : sb.from('exams').insert(row);
+      const { error } = await q;
+      if (error) { setStatus('save failed: ' + error.message, 'err'); return; }
+      setStatus('saved', 'ok');
+      closeForm();
+      await loadExams();
+    }
+    async function removeExam(e) {
+      if (!sb || !canEdit) return;
+      if (!confirm('delete the exam "' + e.subject + '"?')) return;
+      const { error } = await sb.from('exams').delete().eq('id', e.id);
+      if (error) { setStatus('delete failed: ' + error.message, 'err'); return; }
+      setStatus('deleted', 'ok');
+      await loadExams();
+    }
+
+    /* ===== access ===== */
+    function applyAccess() {
+      canEdit = !!session && ['root', 'admin', 'rep'].includes(session.role);
+      $('newBtn').classList.toggle('hidden', !canEdit);
+      if (!canEdit) closeForm();
+      renderDay();
+      renderUpcoming();
+    }
+    async function loadRole(user) {
+      let role = 'viewer';
+      const { data: row, error } = await sb.from('roles').select('role').eq('user_id', user.id).maybeSingle();
+      if (error) print(['could not read role: ' + error.message], 'err');
+      else if (row && row.role) role = row.role;
+      session = { email: user.email, role };
+      setSessionLabel();
+      applyAccess();
+      return role;
+    }
+
+    /* ===== calendar buttons, form, keys ===== */
+    $('prevMonth').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); });
+    $('nextMonth').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCalendar(); });
+    $('newBtn').addEventListener('click', () => openForm(null));
+    $('cancelBtn').addEventListener('click', closeForm);
+    $('examForm').addEventListener('submit', saveExam);
+
+    /* ===== windows: hide, maximise ===== */
+    function setWin(name, show) {
+      const win = document.querySelector('[data-win="' + name + '"]');
+      if (!win) return;
+      win.classList.toggle('hidden', !show);
+      document.querySelectorAll('.tb-task[data-target="' + name + '"]').forEach(b => b.classList.toggle('on', show));
+    }
+    document.querySelectorAll('.wbtns .close, .wbtns .min').forEach(b => {
+      b.addEventListener('click', () => setWin(b.closest('[data-win]').dataset.win, false));
+    });
+    document.querySelectorAll('.wbtns .max').forEach(b => {
+      b.addEventListener('click', () => b.closest('[data-win]').classList.toggle('maxed'));
+    });
+    document.querySelectorAll('.tb-task').forEach(b => {
+      b.addEventListener('click', () => {
+        const win = document.querySelector('[data-win="' + b.dataset.target + '"]');
+        setWin(b.dataset.target, win.classList.contains('hidden'));
+      });
+    });
+    document.querySelectorAll('[data-open]').forEach(b => {
+      b.addEventListener('click', () => { setWin(b.dataset.open, true); toggleStart(false); });
+    });
+
+    /* ===== start menu ===== */
+    const startBtn = $('startBtn');
+    const startMenu = $('startMenu');
+    function toggleStart(force) {
+      const open = force !== undefined ? force : startMenu.classList.contains('hidden');
+      startMenu.classList.toggle('hidden', !open);
+      startBtn.setAttribute('aria-expanded', open);
+    }
+    startBtn.addEventListener('click', e => { e.stopPropagation(); toggleStart(); });
+    document.addEventListener('click', e => {
+      if (!startMenu.contains(e.target) && e.target !== startBtn) toggleStart(false);
+    });
+
+    /* ===== shell ===== */
+    const shellOut = $('shellOut');
+    const shellIn = $('shellIn');
+    const shellForm = $('shellForm');
+    const shellPrompt = $('shellPrompt');
+    const whoLabel = $('whoLabel');
+    const taskWho = $('taskWho');
+    const helpBtn = $('helpBtn');
+
+    const modules = {
+      notices: 'notices.html', routine: 'routine.html', exams: 'exam-routine.html',
+      announcements: 'announcements.html', documents: 'documents.html', students: 'students.html',
+      reps: 'reps.html', teachers: 'teachers.html'
+    };
+
+    function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+    function print(lines, cls) {
+      lines.forEach(t => {
+        const d = document.createElement('div');
+        d.className = 'line ' + (cls || '');
+        d.textContent = t;
+        shellOut.appendChild(d);
+      });
+      shellOut.scrollTop = shellOut.scrollHeight;
+    }
+    function setSessionLabel() {
+      const label = session ? session.email + ' (' + session.role + ')' : 'guest';
+      whoLabel.textContent = label;
+      taskWho.textContent = label;
+      shellPrompt.textContent = (session ? session.email.split('@')[0] : 'guest') + ' $';
+    }
+    async function signIn(email, password) {
+      if (!sb) {
+        print(['supabase is not connected yet.', 'add your project url and anon key at the top of this file.'], 'err');
+        return;
+      }
+      print(['signing in…']);
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { print(['login failed: ' + error.message], 'err'); return; }
+      const role = await loadRole(data.user);
+      print(['logged in as ' + data.user.email + ' · role: ' + role], 'ok');
+      if (role === 'viewer') print(['this account has no rep or admin role. ask the root admin.'], 'err');
+      loadExams();
+    }
+    async function signOut() {
+      if (sb) await sb.auth.signOut();
+      session = null;
+      setSessionLabel();
+      applyAccess();
+      print(['logged out.'], 'ok');
+    }
+
+    const commands = {
+      help: () => [
+        'commands:',
+        '  ls               list modules',
+        '  open <module>    open a module page',
+        '  whoami           show the current user',
+        '  login            sign in as a rep or admin',
+        '  logout           sign out',
+        '  status           show connection and role',
+        '  clear            clear the screen',
+        '  help             show this list'
+      ],
+      ls: () => Object.keys(modules).map(k => '  ' + k),
+      whoami: () => [session ? session.email + ' · ' + session.role : 'guest · read-only'],
+      status: () => [
+        'supabase: ' + (sb ? 'connected' : 'not connected'),
+        'session:  ' + (session ? session.email + ' (' + session.role + ')' : 'none')
+      ],
+      open: args => {
+        const key = (args[0] || '').toLowerCase();
+        if (!key) return ['usage: open <module>', 'try: ls'];
+        if (!modules[key]) return ['no module called "' + key + '"', 'try: ls'];
+        setTimeout(() => { window.location.href = modules[key]; }, 400);
+        return ['opening ' + modules[key] + ' …'];
+      },
+      login: () => {
+        if (session) return ['already logged in as ' + session.email + '. run logout first.'];
+        pending = 'email';
+        return ['email:'];
+      },
+      logout: () => { signOut(); return []; },
+      clear: () => { shellOut.innerHTML = ''; return []; }
+    };
+
+    helpBtn.addEventListener('click', () => {
+      setWin('shell', true);
+      commands.help().forEach(t => print([t]));
+    });
+
+    shellForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const raw = shellIn.value;
+      shellIn.value = '';
+
+      if (pending === 'email') {
+        loginEmail = raw.trim();
+        print([loginEmail || '(empty)']);
+        if (!loginEmail) { pending = null; print(['login cancelled.'], 'err'); return; }
+        pending = 'password';
+        shellIn.type = 'password';
+        shellPrompt.textContent = 'password:';
+        print(['password:']);
+        return;
+      }
+      if (pending === 'password') {
+        const password = raw;
+        pending = null;
+        shellIn.type = 'text';
+        setSessionLabel();
+        print(['password: ********']);
+        signIn(loginEmail, password);
+        loginEmail = '';
+        return;
+      }
+
+      const cmdLine = raw.trim();
+      const d = document.createElement('div');
+      d.className = 'line';
+      d.innerHTML = '<span class="ps">' + esc(shellPrompt.textContent) + '</span> ' + esc(cmdLine);
+      shellOut.appendChild(d);
+      setSessionLabel();
+      if (!cmdLine) return;
+
+      const [cmd, ...args] = cmdLine.split(/\s+/);
+      const fn = commands[cmd.toLowerCase()];
+      if (!fn) { print(['command not found: ' + cmd, 'type help to see commands'], 'err'); return; }
+      const res = fn(args);
+      if (res && res.length) print(res, cmd.toLowerCase() === 'open' ? 'ok' : '');
+      shellOut.scrollTop = shellOut.scrollHeight;
+    });
+
+    /* ===== start: load exams, restore a rep's session, keep the countdowns live ===== */
+    (async function init() {
+      await loadExams();
+      if (sb) {
+        const { data } = await sb.auth.getSession();
+        if (data && data.session) await loadRole(data.session.user);
+      }
+      setInterval(() => { renderHud(); renderUpcoming(); }, 60000);
+    })();
+  </script>
+</body>
+</html>

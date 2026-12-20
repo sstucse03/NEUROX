@@ -225,6 +225,13 @@
     .hl { color: var(--ink); }
     .note { margin-top: 14px; padding: 12px 14px; background: rgba(180, 77, 255, .1); border: 1px dashed var(--edge); font-family: 'Share Tech Mono', monospace; font-size: 12px; line-height: 1.55; }
     .note b { color: var(--crimson); font-weight: 400; }
+    .view-all {
+      display: block; padding: 12px 16px;
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+      color: var(--ice); text-decoration: none;
+      transition: background .2s;
+    }
+    .view-all:hover { background: rgba(125, 211, 252, .06); }
 
     /* ---------- Start menu ---------- */
     .start-menu {
@@ -388,20 +395,12 @@
       <div class="titlebar">
         <span class="title">notices.dir</span>
         <span class="spacer"></span>
-        <span style="color:var(--ice)">2 items</span>
+        <span id="noticeCount" style="color:var(--ice)">…</span>
         <span class="wbtns"><button class="min" aria-label="Hide">–</button><button class="max" aria-label="Maximise">□</button><button class="close" aria-label="Hide">×</button></span>
       </div>
       <div class="file-head"><span>date</span><span>name</span><span>tag</span></div>
-      <div class="file-row">
-        <span class="date">12 DEC · SAT</span>
-        <div><div class="file-title">Sample notice: replace with a real update</div><div class="file-body">The newest notices from the notice board will appear here.</div></div>
-        <span class="tag urgent">urgent</span>
-      </div>
-      <div class="file-row">
-        <span class="date">10 DEC · THU</span>
-        <div><div class="file-title">Sample exam notice</div><div class="file-body">Exam dates and room changes are posted here first.</div></div>
-        <span class="tag exam">exam</span>
-      </div>
+      <div id="homeNotices"></div>
+      <a class="view-all" href="notices.html">open the notice board →</a>
     </section>
 
     <!-- shell -->
@@ -454,7 +453,7 @@
   <footer class="taskbar">
     <button class="start-btn" id="startBtn" aria-expanded="false" aria-controls="startMenu">START</button>
     <span class="tb-sep"></span>
-    <a class="tb-link" href="index-desktop-os.html">home</a>
+    <a class="tb-link" href="homepage.html">home</a>
     <a class="tb-link" href="notices.html">notices</a>
     <a class="tb-link" href="routine.html">routine</a>
     <a class="tb-link" href="exam-routine.html">exams</a>
@@ -637,7 +636,8 @@
         const key = (args[0] || '').toLowerCase();
         if (!key) return ['usage: open <module>', 'try: ls'];
         if (!modules[key]) return ['no module called "' + key + '"', 'try: ls'];
-        return ['opening ' + modules[key] + ' … (page not built yet in this demo)'];
+        setTimeout(() => { window.location.href = modules[key]; }, 400);
+        return ['opening ' + modules[key] + ' …'];
       },
       login: () => {
         if (session) return ['already logged in as ' + session.email + '. run logout first.'];
@@ -694,6 +694,73 @@
       if (res && res.length) print(res, cmd.toLowerCase() === 'open' ? 'ok' : '');
       shellOut.scrollTop = shellOut.scrollHeight;
     });
+
+    /* ===== homepage notices: latest three from Supabase ===== */
+    const HOME_SAMPLE = [
+      { title: 'Sample notice: replace with a real update', body: 'The newest notices from the notice board will appear here.', tag: 'urgent', created_at: '2026-12-12T09:00:00' },
+      { title: 'Sample exam notice', body: 'Exam dates and room changes are posted here first.', tag: 'exam', created_at: '2026-12-10T09:00:00' }
+    ];
+    function homeDate(s) {
+      const d = new Date(s);
+      if (isNaN(d)) return '';
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase() + ' · ' + d.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase();
+    }
+    async function loadHomeNotices() {
+      const box = document.getElementById('homeNotices');
+      const count = document.getElementById('noticeCount');
+      let rows = HOME_SAMPLE;
+      let label = null;
+      if (!sb) {
+        label = 'sample';
+      } else {
+        const { data, error } = await sb.from('notices').select('title, body, tag, created_at').order('created_at', { ascending: false }).limit(3);
+        if (error) { rows = []; label = 'load failed'; }
+        else rows = data || [];
+      }
+      box.innerHTML = '';
+      if (!rows.length && !label) {
+        const e = document.createElement('div');
+        e.className = 'file-body';
+        e.style.padding = '14px 16px';
+        e.textContent = 'no notices yet.';
+        box.appendChild(e);
+      }
+      rows.forEach(n => {
+        const row = document.createElement('div');
+        row.className = 'file-row';
+        const date = document.createElement('span');
+        date.className = 'date';
+        date.textContent = homeDate(n.created_at);
+        const mid = document.createElement('div');
+        const t = document.createElement('div');
+        t.className = 'file-title';
+        t.textContent = n.title;
+        const b = document.createElement('div');
+        b.className = 'file-body';
+        b.textContent = n.body || '';
+        mid.append(t, b);
+        const tag = document.createElement('span');
+        tag.className = 'tag ' + (n.tag || 'general');
+        tag.textContent = n.tag || 'general';
+        row.append(date, mid, tag);
+        box.appendChild(row);
+      });
+      count.textContent = label || (rows.length + (rows.length === 1 ? ' item' : ' items'));
+    }
+
+    /* ===== keep a rep signed in when they move between pages ===== */
+    async function restoreSession() {
+      if (!sb) return;
+      const { data } = await sb.auth.getSession();
+      if (!data || !data.session) return;
+      const user = data.session.user;
+      const { data: row } = await sb.from('roles').select('role').eq('user_id', user.id).maybeSingle();
+      session = { email: user.email, role: (row && row.role) || 'viewer' };
+      setSessionLabel();
+    }
+
+    loadHomeNotices();
+    restoreSession();
   </script>
 </body>
 </html>
