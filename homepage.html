@@ -24,6 +24,7 @@
       --edge: rgba(180, 77, 255, .42);
       --edge-soft: rgba(180, 77, 255, .16);
       --ease: cubic-bezier(.2, .7, .2, 1);
+      --kit: #b44dff;
       color-scheme: dark;
     }
 
@@ -126,6 +127,11 @@
     /* ---------- Windows ---------- */
     .window {
       position: relative;
+      min-width: 260px;
+      min-height: 200px;
+      max-width: 100%;
+      resize: both;          /* windowed mode on wide screens: drag the corner to resize */
+      overflow: auto;
       background: linear-gradient(180deg, var(--win-2), var(--win) 60%);
       border: 1px solid var(--edge);
       box-shadow: 0 18px 40px rgba(0, 0, 0, .45), 0 0 26px rgba(180, 77, 255, .08);
@@ -301,7 +307,7 @@
       .desktop { padding: 52px 12px calc(96px + env(safe-area-inset-bottom)); gap: 16px; }
       .brand-line { top: 14px; font-size: 11px; }
       .spark { display: none; }
-      .window { width: 100%; translate: none !important; }
+      .window { width: 100%; translate: none !important; resize: none; }
       .win-hero    { order: 0; }
       .icons       { order: 1; position: static; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
       .win-notices { order: 2; }
@@ -340,9 +346,30 @@
       .win-shell  { top: 330px; left: 290px; width: 470px; }
     }
 
+
+    /* ---------- next exam link in the hero ---------- */
+    .next-exam {
+      display: inline-block; margin-top: 12px; padding-bottom: 2px;
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .1em;
+      color: var(--crimson); text-decoration: none; border-bottom: 1px solid var(--crimson);
+      animation: flicker 7s ease-in-out infinite;
+    }
+    .next-exam:hover { color: var(--ink); text-shadow: 0 0 10px var(--crimson); }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
     }
+    /* ---------- live alerts: bell in the taskbar and a pop-up ---------- */
+    .live-bell { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 6px 10px; border: 1px solid var(--edge-soft); color: var(--ink-dim); font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .1em; transition: color .2s, border-color .2s, box-shadow .2s, background .2s; }
+    .live-bell:hover { color: var(--ice); border-color: var(--ice); }
+    .live-bell.on { color: var(--bg); background: var(--neon-hi); border-color: var(--neon-hi); box-shadow: 0 0 14px rgba(217, 166, 255, .55); }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-dim); }
+    .live-bell.on .live-dot { background: var(--bg); box-shadow: 0 0 6px var(--bg); }
+    .live-badge { min-width: 18px; padding: 0 5px; background: var(--crimson); color: var(--ink); border-radius: 9px; text-align: center; font-size: 10px; line-height: 16px; }
+    .live-badge.hidden { display: none; }
+    .live-toast { position: fixed; right: 16px; bottom: 72px; z-index: 60; max-width: min(360px, calc(100vw - 32px)); padding: 12px 14px; background: linear-gradient(180deg, var(--win-2), var(--win)); border: 1px solid var(--neon-hi); box-shadow: 0 0 24px rgba(180, 77, 255, .35); font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .06em; line-height: 1.5; color: var(--ink); cursor: pointer; animation: drop .3s var(--ease) both; }
+    .live-toast.hidden { display: none; }
+    .live-toast::before { content: "live"; display: block; margin-bottom: 4px; color: var(--neon-hi); font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; }
   </style>
 </head>
 <body>
@@ -360,7 +387,6 @@
       <a class="icon" href="notices.html" style="--i:0"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M4 5h16v10H9l-5 4z"/></svg></span><span class="label">Notice Board</span></a>
       <a class="icon" href="routine.html" style="--i:1"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M9 3v5M15 3v5"/></svg></span><span class="label">Class Routine</span></a>
       <a class="icon" href="exam-routine.html" style="--i:2"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM15 3v4h4M8 12h8M8 16h6"/></svg></span><span class="label">Exam Routine</span></a>
-      <a class="icon" href="announcements.html" style="--i:3"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M3 10v4l12 4V6zM15 9a4 4 0 0 1 0 6M19 7l2-2M19 17l2 2"/></svg></span><span class="label">Announcements</span></a>
       <a class="icon" href="documents.html" style="--i:4"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3zM3 10h18"/></svg></span><span class="label">Documents / PDF</span></a>
       <a class="icon" href="students.html" style="--i:5"><span class="glyph"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 11a3 3 0 1 0 0-6M18 20c0-2.5-1-4.5-3-5.5"/></svg></span><span class="label">Student Info</span></a>
       <a class="icon" href="reps.html" style="--i:6"><span class="glyph"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span><span class="label">Class Reps</span></a>
@@ -381,6 +407,7 @@
         <h1 class="hero-title">NEUROX</h1>
         <p class="hero-sub">Class hub · CSE — 03</p>
         <p class="lead">Routines, notices, exams, documents and contacts in one place. Reps sign in through the shell.</p>
+        <a class="next-exam" id="homeNextExam" href="exam-routine.html">next exam: loading…</a>
         <div class="quick">
           <a href="notices.html">Notices</a>
           <a href="routine.html">Routine</a>
@@ -464,6 +491,7 @@
     <button class="tb-task on" data-target="notices">notices.dir</button>
     <button class="tb-task on" data-target="about">about.txt</button>
     <div class="tb-right">
+      <button class="live-bell" id="liveBell" type="button" aria-pressed="false" title="alerts off"><span class="live-dot"></span>alerts<span class="live-badge hidden" id="liveBadge">0</span></button>
       <span class="who" id="taskWho">guest</span>
       <button class="help-btn" id="helpBtn" aria-label="Show shell help" title="shell help">?</button>
     </div>
@@ -523,7 +551,15 @@
         win.style.translate = win.dataset.x ? win.dataset.x + 'px ' + win.dataset.y + 'px' : '';
       }
     }
-    document.querySelectorAll('.wbtns .close, .wbtns .min').forEach(b => {
+    /* minimise: a maximised window returns to a resizable one; otherwise it hides to the taskbar */
+    document.querySelectorAll('.wbtns .min').forEach(b => {
+      b.addEventListener('click', () => {
+        const win = b.closest('[data-win]');
+        if (win.classList.contains('maxed')) toggleMax(win);
+        else setWin(win.dataset.win, false);
+      });
+    });
+    document.querySelectorAll('.wbtns .close').forEach(b => {
       b.addEventListener('click', () => setWin(b.closest('[data-win]').dataset.win, false));
     });
     document.querySelectorAll('.wbtns .max').forEach(b => {
@@ -563,7 +599,7 @@
 
     const modules = {
       notices: 'notices.html', routine: 'routine.html', exams: 'exam-routine.html',
-      announcements: 'announcements.html', documents: 'documents.html', students: 'students.html',
+      announcements: 'notices.html', documents: 'documents.html', students: 'students.html',
       reps: 'reps.html', teachers: 'teachers.html'
     };
 
@@ -713,7 +749,7 @@
       if (!sb) {
         label = 'sample';
       } else {
-        const { data, error } = await sb.from('notices').select('title, body, tag, created_at').order('created_at', { ascending: false }).limit(3);
+        const { data, error } = await sb.from('notices').select('title, body, tag, pinned, created_at').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(3);
         if (error) { rows = []; label = 'load failed'; }
         else rows = data || [];
       }
@@ -759,8 +795,124 @@
       setSessionLabel();
     }
 
-    loadHomeNotices();
-    restoreSession();
+    /* ===== next exam link in the hero ===== */
+    async function loadNextExam() {
+      const link = document.getElementById('homeNextExam');
+      if (!sb) { link.textContent = 'next exam: connect supabase to see it'; return; }
+      const { data, error } = await sb.from('exams').select('subject, exam_date').order('exam_date').limit(50);
+      if (error) { link.textContent = 'next exam: could not load'; return; }
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const next = (data || []).find(e => {
+        const [y, m, d] = e.exam_date.split('-').map(Number);
+        return new Date(y, m - 1, d) >= today;
+      });
+      if (!next) { link.textContent = 'no upcoming exams · open exam routine →'; return; }
+      const [y, m, d] = next.exam_date.split('-').map(Number);
+      const days = Math.round((new Date(y, m - 1, d) - today) / 864e5);
+      const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days';
+      link.textContent = 'next exam: ' + next.subject + ' · ' + when + ' →';
+    }
+
+    Promise.allSettled([loadHomeNotices(), restoreSession(), loadNextExam()]);
+
+    /* ===== live alerts: new notices, class routine and exam changes ===== */
+    const LIVE_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const liveBell = document.getElementById('liveBell');
+    const liveBadge = document.getElementById('liveBadge');
+    const liveToast = document.getElementById('liveToast');
+    let liveOn = false;      // alerts on or off, shared with the notice board through the same setting
+    let liveUnread = 0;
+    let liveTimer = null;
+
+    function livePref() {
+      try { return localStorage.getItem('neurox_notify') === '1'; } catch (e) { return false; }
+    }
+    function liveSavePref(on) {
+      try { localStorage.setItem('neurox_notify', on ? '1' : '0'); } catch (e) { /* storage blocked: the setting just won't stick */ }
+    }
+    function paintLive() {
+      liveBell.classList.toggle('on', liveOn);
+      liveBell.setAttribute('aria-pressed', liveOn);
+      liveBell.title = liveOn ? 'alerts on · click to turn off' : 'alerts off · click to turn on';
+      liveBadge.textContent = liveUnread;
+      liveBadge.classList.toggle('hidden', liveUnread === 0);
+    }
+    async function toggleLive() {
+      if (liveOn) {
+        liveOn = false; liveSavePref(false); paintLive();
+        return;
+      }
+      if ('Notification' in window && Notification.permission === 'default') {
+        await Notification.requestPermission();
+      }
+      liveOn = true; liveSavePref(true); paintLive();
+    }
+
+    function liveMessage(kind, ev, row) {
+      const verb = ev === 'INSERT' ? 'added' : 'updated';
+      if (kind === 'notice') {
+        return { text: ev === 'DELETE' ? 'a notice was removed' : 'notice ' + verb + ': ' + row.title, target: 'notices.html' };
+      }
+      if (kind === 'routine') {
+        const when = row.day_of_week != null
+          ? LIVE_DAYS[row.day_of_week] + (row.start_time ? ' ' + String(row.start_time).slice(0, 5) : '')
+          : '';
+        return {
+          text: ev === 'DELETE' ? 'a class routine slot was removed' : 'class routine ' + verb + ': ' + row.subject + (when ? ' · ' + when : ''),
+          target: 'routine.html'
+        };
+      }
+      return {
+        text: ev === 'DELETE' ? 'an exam was removed' : 'exam ' + verb + ': ' + row.subject + (row.exam_date ? ' · ' + row.exam_date : ''),
+        target: 'exam-routine.html'
+      };
+    }
+
+    function showLiveToast(text, target) {
+      liveToast.textContent = text;
+      liveToast.dataset.target = target;
+      liveToast.classList.remove('hidden');
+      clearTimeout(liveTimer);
+      liveTimer = setTimeout(() => liveToast.classList.add('hidden'), 8000);
+    }
+
+    function liveEvent(kind, payload) {
+      if (!liveOn) return;
+      const ev = payload.eventType;
+      const row = (ev === 'DELETE' ? payload.old : payload.new) || {};
+      const m = liveMessage(kind, ev, row);
+      liveUnread += 1;
+      paintLive();
+      showLiveToast(m.text, m.target);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          const note = new Notification('NEUROX // CSE-03', { body: m.text, tag: kind + (row.id || '') });
+          note.onclick = () => { window.focus(); location.href = m.target; note.close(); };
+        } catch (e) { /* some browsers only allow notifications from a service worker */ }
+      }
+    }
+
+    function startLive() {
+      if (!sb) return;   // nothing to listen to until supabase is connected
+      sb.channel('neurox-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'notices' }, p => liveEvent('notice', p))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'routine_slots' }, p => liveEvent('routine', p))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'exams' }, p => liveEvent('exam', p))
+        .subscribe();
+    }
+
+    liveBell.addEventListener('click', toggleLive);
+    liveToast.addEventListener('click', () => {
+      liveToast.classList.add('hidden');
+      liveUnread = 0;
+      paintLive();
+      location.href = liveToast.dataset.target || 'notices.html';
+    });
+    liveOn = livePref();
+    paintLive();
+    startLive();
   </script>
+  <div class="live-toast hidden" id="liveToast" role="status" aria-live="polite"></div>
 </body>
 </html>

@@ -24,11 +24,12 @@
       --edge: rgba(180, 77, 255, .42);
       --edge-soft: rgba(180, 77, 255, .16);
       --ease: cubic-bezier(.2, .7, .2, 1);
+      --kit: #b44dff;
       color-scheme: dark;
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { height: 100%; }
+    html, body { min-height: 100%; }
     body {
       min-height: 100vh;
       color: var(--ink);
@@ -45,8 +46,7 @@
     }
     @keyframes circuit-drift { to { background-position: 0 0, 0 0, 0 0, 220px 220px; } }
     body::after {
-      content: "";
-      position: fixed; left: 0; top: -140px; width: 100%; height: 140px;
+      content: ""; position: fixed; left: 0; top: -140px; width: 100%; height: 140px;
       background: linear-gradient(to bottom, transparent, rgba(180, 77, 255, .06), transparent);
       pointer-events: none; z-index: 30;
       animation: scanline 10s linear infinite;
@@ -55,7 +55,6 @@
     @keyframes flicker { 0%, 88%, 92%, 100% { opacity: 1; } 90%, 94% { opacity: .55; } }
     @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
     @keyframes drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
     @keyframes sweep { to { transform: translateX(100%); } }
     @keyframes blink { to { visibility: hidden; } }
 
@@ -65,33 +64,42 @@
     .hidden { display: none !important; }
     .spacer { flex: 1; }
 
-    /* ---------- Page layout ---------- */
+
+    /* ---------- window ---------- */
     .desktop {
       position: relative;
       min-height: 100vh;
       padding: 56px 16px 96px;
       display: flex; justify-content: center; align-items: flex-start;
     }
-
-    /* ---------- Windows ---------- */
     .window {
       position: relative;
-      width: min(980px, 100%);
+      width: min(1100px, 100%);
+      min-width: 320px;
+      min-height: 360px;
+      max-width: 100%;
+      resize: both;          /* windowed mode: drag the corner to resize, like a desktop window */
+      overflow: auto;
       background: linear-gradient(180deg, var(--win-2), var(--win) 60%);
       border: 1px solid var(--edge);
       box-shadow: 0 18px 40px rgba(0, 0, 0, .45), 0 0 26px rgba(180, 77, 255, .08);
       animation: rise .7s var(--ease) both;
     }
-    .window.maxed { position: fixed !important; inset: 0 0 56px 0; width: auto !important; margin: 0; z-index: 40; }
-    .window.maxed.win-notices { overflow-y: auto; }
+    /* maximised: fills the screen above the taskbar; minimise brings it back to a resizable window */
+    .window.maxed, .win-shell.floating.maxed {
+      position: fixed; top: 0; left: 0; right: 0;
+      bottom: calc(56px + env(safe-area-inset-bottom));
+      width: auto; height: auto; max-width: none; min-width: 0; min-height: 0;
+      margin: 0; resize: none; overflow-y: auto;
+      border: 0; animation: none; z-index: 20;
+    }
     .titlebar {
       display: flex; align-items: center; gap: 10px;
       padding: 8px 10px 8px 12px;
       background: linear-gradient(90deg, var(--bar), rgba(28, 20, 54, .4));
       border-bottom: 1px solid var(--edge-soft);
       font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em;
-      color: var(--ink-dim);
-      user-select: none;
+      color: var(--ink-dim); user-select: none;
     }
     .titlebar .title { color: var(--neon-hi); }
     .wbtns { display: inline-flex; gap: 6px; }
@@ -103,12 +111,9 @@
     .wbtns button:hover { background: rgba(180, 77, 255, .2); color: var(--ink); }
     .wbtns .close:hover { background: var(--crimson); border-color: var(--crimson); color: var(--ink); }
 
-    /* ---------- Page header ---------- */
+    /* ---------- header ---------- */
     .page-head { padding: 24px 24px 8px; }
-    .kicker {
-      font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .24em;
-      color: var(--ice);
-    }
+    .kicker { font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .24em; color: var(--ice); }
     .kicker::after { content: "_"; margin-left: 2px; animation: blink 1s steps(2) infinite; }
     .page-title {
       font-family: 'Cinzel', Georgia, serif; font-weight: 800;
@@ -119,7 +124,7 @@
     }
     .page-sub { margin-top: 10px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); }
 
-    /* ---------- Buttons and filters ---------- */
+    /* ---------- buttons and filters ---------- */
     .tools {
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
       padding: 16px 24px;
@@ -131,6 +136,8 @@
       padding: 8px 12px;
       border: 1px solid var(--edge-soft); color: var(--ink-dim);
       transition: color .2s, border-color .2s, box-shadow .25s, background .2s;
+      text-decoration: none;
+      display: inline-block;
     }
     .chip:hover, .btn:hover { color: var(--ice); border-color: var(--ice); }
     .chip.on { color: var(--bg); background: var(--ice); border-color: var(--ice); }
@@ -141,9 +148,27 @@
     }
     .btn.primary:hover { color: var(--ink); box-shadow: 0 0 22px rgba(180, 77, 255, .75); }
     .btn.danger:hover { color: var(--crimson); border-color: var(--crimson); }
+    .btn:disabled { opacity: .5; cursor: wait; }
     .count { font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .12em; color: var(--ice); }
+    .badge {
+      display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px;
+      background: var(--crimson); color: var(--ink); border-radius: 9px;
+      font-size: 10px; line-height: 16px; text-align: center; box-shadow: 0 0 8px var(--crimson);
+    }
+    .toast {
+      position: fixed; right: 16px; bottom: 72px; z-index: 60;
+      max-width: min(360px, calc(100vw - 32px)); padding: 12px 14px;
+      background: linear-gradient(180deg, var(--win-2), var(--win));
+      border: 1px solid var(--neon-hi); box-shadow: 0 0 24px rgba(180, 77, 255, .35);
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .06em; line-height: 1.5;
+      color: var(--ink); cursor: pointer; animation: drop .3s var(--ease) both;
+    }
+    .toast::before {
+      content: "new"; display: block; margin-bottom: 4px;
+      color: var(--neon-hi); font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase;
+    }
 
-    /* ---------- Compose form (reps and admins only) ---------- */
+    /* ---------- compose form (reps, admins, root) ---------- */
     .form-wrap {
       border-bottom: 1px solid var(--edge-soft);
       background: rgba(6, 4, 12, .55);
@@ -170,6 +195,8 @@
     }
     .field textarea { min-height: 110px; resize: vertical; }
     .field input[type="file"] { padding: 8px; font-size: 13px; }
+    .field.check { grid-template-columns: auto 1fr; align-items: center; text-transform: none; letter-spacing: normal; font-family: 'Barlow', system-ui, sans-serif; font-size: 14px; color: var(--ink); }
+    .field.check input { width: 18px; height: 18px; accent-color: var(--neon); }
     .hint { font-family: 'Barlow', system-ui, sans-serif; font-size: 12.5px; letter-spacing: normal; text-transform: none; color: var(--ink-dim); }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .form-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
@@ -182,25 +209,37 @@
     .status-line.err { color: var(--crimson); }
     .status-line.ok { color: var(--neon-hi); }
 
-    /* ---------- Notice cards ---------- */
-    .notice-list { padding: 4px 24px 28px; display: grid; gap: 12px; }
+    /* ---------- board: list on the left, reader on the right ---------- */
+    .board {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      border-top: 1px solid var(--edge-soft);
+    }
+    .board-list {
+      display: grid; gap: 10px; align-content: start;
+      padding: 16px 16px 22px 22px;
+      border-right: 1px solid var(--edge-soft);
+      max-height: 74vh; overflow-y: auto;
+    }
     .empty {
       padding: 40px 0; text-align: center;
       font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em; color: var(--ink-dim);
     }
+
+    /* notice list item */
     .notice-card {
-      position: relative; overflow: hidden;
-      padding: 16px 18px 16px 22px;
-      background: linear-gradient(160deg, rgba(180, 77, 255, .09), rgba(10, 7, 18, .55));
+      position: relative; overflow: hidden; cursor: pointer;
+      padding: 13px 16px 13px 18px;
+      background: linear-gradient(160deg, rgba(180, 77, 255, .08), rgba(10, 7, 18, .55));
       border: 1px solid var(--edge-soft);
       --tag: var(--neon);
       animation: rise .55s var(--ease) both;
-      animation-delay: calc(var(--i, 0) * 70ms);
+      animation-delay: calc(var(--i, 0) * 60ms);
       transition: border-color .3s, box-shadow .3s, transform .3s var(--ease);
     }
     .notice-card.urgent { --tag: var(--crimson); }
     .notice-card.exam { --tag: var(--neon-hi); }
     .notice-card.general { --tag: var(--ice); }
+    .notice-card.announcement { --tag: #f0abfc; }
     .notice-card::before {
       content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
       background: var(--tag); box-shadow: 0 0 14px var(--tag);
@@ -210,63 +249,42 @@
       background: linear-gradient(100deg, transparent 30%, rgba(125, 211, 252, .12) 50%, transparent 70%);
       transform: translateX(-100%);
     }
-    .notice-card:hover {
-      border-color: var(--edge); transform: translateY(-2px);
-      box-shadow: 0 0 26px rgba(180, 77, 255, .16);
-    }
+    .notice-card:hover { border-color: var(--edge); transform: translateX(3px); }
     .notice-card:hover::after { animation: sweep .9s var(--ease); }
-    .nc-top {
-      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-      font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .12em;
-    }
+    .notice-card.active { border-color: var(--neon-hi); box-shadow: 0 0 24px rgba(180, 77, 255, .3); }
+    .notice-card:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+    .notice-card.pinned .nc-title::before { content: "▲ "; color: var(--neon-hi); font-size: .8em; }
+    .nc-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: .12em; }
     .nc-date { color: var(--neon-hi); }
     .pill {
       padding: 2px 7px; border: 1px solid currentColor;
       text-transform: uppercase; color: var(--tag);
     }
     .pill.file { color: var(--ice); }
-    .nc-title { margin-top: 10px; font-size: 19px; font-weight: 600; line-height: 1.25; color: var(--ink); }
-    .nc-body { margin-top: 6px; font-size: 14.5px; line-height: 1.6; color: var(--ink-dim); white-space: pre-wrap; }
-    .nc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-
-    /* ---------- Preview modal ---------- */
-    .modal {
-      position: fixed; inset: 0; z-index: 60;
-      display: grid; place-items: center; padding: 14px;
-      background: rgba(4, 2, 10, .84); backdrop-filter: blur(4px);
-      animation: fade .25s ease both;
-    }
-    .modal-box {
-      width: min(980px, 100%); height: min(88vh, 920px);
-      display: flex; flex-direction: column;
-      background: linear-gradient(180deg, var(--win-2), var(--win));
-      border: 1px solid var(--edge);
-      box-shadow: 0 0 40px rgba(180, 77, 255, .3);
-      animation: rise .4s var(--ease) both;
-    }
-    .modal-head {
-      display: flex; align-items: center; gap: 8px; padding: 10px 12px;
-      border-bottom: 1px solid var(--edge-soft);
-      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .12em;
-    }
-    .modal-head .title {
-      min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      color: var(--neon-hi);
-    }
-    .close-x { width: 32px; height: 30px; border: 1px solid var(--edge); color: var(--ink-dim); flex: none; }
-    .close-x:hover { background: var(--crimson); border-color: var(--crimson); color: var(--ink); }
-    .modal-view {
-      flex: 1; min-height: 0;
-      display: grid; place-items: center;
-      background: #0b0814; overflow: auto;
-    }
-    .modal-view iframe { width: 100%; height: 100%; border: 0; background: #fff; }
-    .modal-view img {
-      max-width: 100%; max-height: 100%; object-fit: contain;
-      animation: rise .5s var(--ease) both;
+    .pill.pin { color: var(--neon-hi); }
+    .nc-title { margin-top: 8px; font-size: 16.5px; font-weight: 600; line-height: 1.25; color: var(--ink); }
+    .nc-body {
+      margin-top: 4px; font-size: 13.5px; line-height: 1.5; color: var(--ink-dim);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
 
-    /* ---------- Shell (floating) ---------- */
+    /* reader pane */
+    .reader { min-width: 0; max-height: 74vh; overflow-y: auto; padding: 18px 22px 26px; background: rgba(6, 4, 12, .45); }
+    .reader-back { display: none; margin-bottom: 14px; }
+    .reader-empty {
+      padding-top: 80px; text-align: center;
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em; color: var(--ink-dim);
+    }
+    .r-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .12em; }
+    .r-title { margin-top: 12px; font-size: 24px; font-weight: 600; line-height: 1.2; color: var(--ink); }
+    .r-body { margin-top: 12px; font-size: 15px; line-height: 1.65; color: var(--ink-dim); white-space: pre-wrap; }
+    .r-preview { margin-top: 18px; animation: drop .4s var(--ease) both; }
+    .r-note { margin-bottom: 8px; font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: .06em; color: var(--ink-dim); }
+    .preview-img { display: block; max-width: 100%; height: auto; border: 1px solid var(--edge-soft); }
+    .preview-frame { display: block; width: 100%; height: 64vh; min-height: 380px; border: 1px solid var(--edge-soft); background: #fff; }
+    .r-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+
+    /* ---------- shell (floating) ---------- */
     .win-shell.floating {
       position: fixed; right: 16px; bottom: 72px; z-index: 45;
       width: min(440px, calc(100vw - 32px));
@@ -291,7 +309,7 @@
       font: inherit; color: var(--ink); caret-color: var(--ice);
     }
 
-    /* ---------- Start menu ---------- */
+    /* ---------- start menu and taskbar ---------- */
     .start-menu {
       position: fixed; left: 8px; bottom: 58px; z-index: 35;
       width: min(290px, calc(100vw - 16px));
@@ -310,8 +328,6 @@
     .start-menu button:hover, .start-menu a:hover { background: rgba(180, 77, 255, .12); color: var(--ice); }
     .start-menu .dot { width: 8px; height: 8px; background: var(--c, var(--neon)); box-shadow: 0 0 8px var(--c, var(--neon)); flex: none; }
     .start-menu .sep { height: 1px; background: var(--edge-soft); margin: 6px 0; }
-
-    /* ---------- Taskbar ---------- */
     .taskbar {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
       height: calc(56px + env(safe-area-inset-bottom));
@@ -353,9 +369,23 @@
     .help-btn:hover { box-shadow: 0 0 12px var(--ice); color: var(--ink); }
     .who { color: var(--ice); }
 
-    /* ---------- Phones ---------- */
+    /* ---------- phones: the notice opens full screen with a back button ---------- */
     @media (max-width: 899px) {
+      .window { resize: none; }   /* phones: the window is already full width */
       .desktop { padding: 52px 12px calc(96px + env(safe-area-inset-bottom)); }
+      .board { grid-template-columns: 1fr; }
+      .board-list { border-right: 0; max-height: none; padding: 14px 14px 22px; }
+      .reader {
+        position: fixed; inset: 0 0 calc(56px + env(safe-area-inset-bottom)) 0; z-index: 50;
+        max-height: none; padding: 16px 16px 24px;
+        background: linear-gradient(180deg, var(--win-2), var(--win) 60%);
+        transform: translateX(100%); visibility: hidden;
+        transition: transform .35s var(--ease), visibility .35s;
+      }
+      .reader.open { transform: none; visibility: visible; }
+      .reader-back { display: inline-block; }
+      .r-title { font-size: 21px; }
+      .preview-frame { height: 70vh; min-height: 0; }
       .tb-link, .tb-task { padding: 10px 12px; }
       .start-btn { padding: 10px 18px; }
       .help-btn { width: 38px; height: 38px; }
@@ -367,11 +397,10 @@
     @media (max-width: 620px) {
       .page-title { font-size: 36px; }
       .page-head { padding: 18px 16px 6px; }
-      .tools, .notice-list, .status-line, .notice-form { padding-left: 16px; padding-right: 16px; }
+      .tools, .notice-form, .status-line { padding-left: 16px; padding-right: 16px; }
       .tools { padding-top: 14px; padding-bottom: 14px; }
       .form-row { grid-template-columns: 1fr; }
-      .nc-title { font-size: 17px; }
-      .modal-box { height: 92vh; }
+      .board-list { padding-left: 12px; padding-right: 12px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -383,18 +412,18 @@
 
   <div class="desktop" id="desktop">
 
-    <!-- notice board window -->
-    <section class="window win-notices" data-win="notices" aria-label="Notice board">
+    <!-- notice board -->
+    <section class="window" data-win="notices" aria-label="Notice board">
       <div class="titlebar">
         <span class="title">notices.dir</span>
         <span class="spacer"></span>
-        <span class="wbtns"><button class="min" aria-label="Hide">–</button><button class="max" aria-label="Maximise">□</button><button class="close" aria-label="Hide">×</button></span>
+        <span class="wbtns"><button class="min" aria-label="Hide" type="button">–</button><button class="max" aria-label="Maximise" type="button">□</button><button class="close" aria-label="Hide" type="button">×</button></span>
       </div>
 
       <header class="page-head">
         <p class="kicker">// cse-03 · notice board</p>
-        <h1 class="page-title">NOTICES</h1>
-        <p class="page-sub">Updates from the class representatives. Attached images and PDFs open in a preview here.</p>
+        <h1 class="page-title">NOTICE BOARD</h1>
+        <p class="page-sub">Notices and announcements from the class representatives. Tap one to read it and see its attachment. Turn on notify to get an alert when something new is posted.</p>
       </header>
 
       <div class="tools">
@@ -402,7 +431,9 @@
         <button class="chip" data-filter="urgent" type="button">urgent</button>
         <button class="chip" data-filter="exam" type="button">exam</button>
         <button class="chip" data-filter="general" type="button">general</button>
+        <button class="chip" data-filter="announcement" type="button">announcement</button>
         <span class="spacer"></span>
+        <button class="btn" id="notifyBtn" type="button" aria-label="turn notifications on or off"><span id="notifyLabel">notify me</span><span class="badge hidden" id="unreadBadge">0</span></button>
         <span class="count" id="countLabel">0 items</span>
         <button class="btn primary hidden" id="newBtn" type="button">+ new notice</button>
       </div>
@@ -422,12 +453,14 @@
                 <option value="general">general</option>
                 <option value="exam">exam</option>
                 <option value="urgent">urgent</option>
+                <option value="announcement">announcement</option>
               </select>
             </label>
             <label class="field">attachment
               <input id="fileIn" type="file" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf">
             </label>
           </div>
+          <label class="field check"><input id="pinIn" type="checkbox"> pin to top</label>
           <span class="hint" id="currentFile"></span>
           <div class="form-actions">
             <button class="btn" id="cancelBtn" type="button">cancel</button>
@@ -437,16 +470,24 @@
       </div>
 
       <div class="status-line" id="statusLine" role="status" aria-live="polite"></div>
-      <div class="notice-list" id="noticeList" role="list"></div>
+
+      <div class="board">
+        <div class="board-list" id="noticeList" role="list"></div>
+
+        <aside class="reader" id="reader" aria-live="polite">
+          <button class="btn reader-back" id="readerBack" type="button">← back to notices</button>
+          <div id="readerBody"></div>
+        </aside>
+      </div>
     </section>
 
-    <!-- shell (floating, opened from the taskbar or start menu) -->
+    <!-- shell (floating) -->
     <section class="window win-shell floating hidden" data-win="shell" aria-label="Shell">
       <div class="titlebar">
         <span class="title">shell.exe</span>
         <span class="spacer"></span>
         <span id="whoLabel">guest</span>
-        <span class="wbtns"><button class="min" aria-label="Hide">–</button><button class="max" aria-label="Maximise">□</button><button class="close" aria-label="Hide">×</button></span>
+        <span class="wbtns"><button class="min" aria-label="Hide" type="button">–</button><button class="max" aria-label="Maximise" type="button">□</button><button class="close" aria-label="Hide" type="button">×</button></span>
       </div>
       <div class="shell-body" id="shellOut" role="log" aria-live="polite">
         <div class="line"><span class="ok">neurox shell ready.</span> type <span class="ps">help</span> for commands.</div>
@@ -456,26 +497,15 @@
         <input class="shell-input" id="shellIn" type="text" aria-label="Shell input" spellcheck="false">
       </form>
     </section>
-
   </div>
 
-  <!-- preview -->
-  <div class="modal hidden" id="previewModal" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
-    <div class="modal-box">
-      <div class="modal-head">
-        <span class="title" id="previewTitle">preview</span>
-        <span class="spacer"></span>
-        <a class="btn" id="previewOpen" href="#" target="_blank" rel="noopener">open in tab</a>
-        <button class="close-x" id="previewClose" type="button" aria-label="Close preview">×</button>
-      </div>
-      <div class="modal-view" id="previewView"></div>
-    </div>
-  </div>
+  <!-- in-page alert for new notices -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"><span id="toastText"></span></div>
 
   <!-- start menu -->
   <div class="start-menu hidden" id="startMenu" role="menu">
     <div class="head">NEUROX // CSE-03</div>
-    <button data-open="shell" role="menuitem"><span class="dot"></span>shell.exe</button>
+    <button data-open="shell" role="menuitem" type="button"><span class="dot"></span>shell.exe</button>
     <div class="sep"></div>
     <a href="homepage.html" role="menuitem"><span class="dot"></span>Home</a>
     <a href="notices.html" role="menuitem"><span class="dot"></span>Notice Board</a>
@@ -516,16 +546,18 @@
 
     /* shown only until Supabase is connected */
     const SAMPLE = [
-      { id: 's1', title: 'Sample notice: replace with a real update', body: 'The newest notices from the board will appear here.', tag: 'urgent', created_at: '2026-12-12T09:00:00' },
-      { id: 's2', title: 'Sample exam notice', body: 'Exam dates and room changes are posted here first.', tag: 'exam', created_at: '2026-12-10T09:00:00' }
+      { id: 's1', title: 'Sample notice: replace with a real update', body: 'The newest notices from the board will appear here.', tag: 'urgent', pinned: true, created_at: '2026-12-12T09:00:00' },
+      { id: 's2', title: 'Sample exam notice', body: 'Exam dates and room changes are posted here first.', tag: 'exam', pinned: false, created_at: '2026-12-10T09:00:00' },
+      { id: 's3', title: 'Sample announcement', body: 'Class news and schedule changes are posted here too.', tag: 'announcement', pinned: false, created_at: '2026-12-08T09:00:00' }
     ];
 
     /* ===== state ===== */
     let notices = [];
     let filter = 'all';
     let editingId = null;
+    let selectedId = null;
     let canEdit = false;
-    let session = null;     // { email, role } once a rep or admin signs in
+    let session = null;     // { email, role } once a staff member signs in
     let pending = null;
     let loginEmail = '';
 
@@ -542,12 +574,11 @@
     const bodyIn = $('bodyIn');
     const tagIn = $('tagIn');
     const fileIn = $('fileIn');
+    const pinIn = $('pinIn');
     const currentFile = $('currentFile');
     const saveBtn = $('saveBtn');
-    const previewModal = $('previewModal');
-    const previewView = $('previewView');
-    const previewTitle = $('previewTitle');
-    const previewOpen = $('previewOpen');
+    const readerEl = $('reader');
+    const readerBody = $('readerBody');
     const shellOut = $('shellOut');
     const shellIn = $('shellIn');
     const shellForm = $('shellForm');
@@ -557,14 +588,23 @@
     const helpBtn = $('helpBtn');
     const startBtn = $('startBtn');
     const startMenu = $('startMenu');
+    const notifyBtn = $('notifyBtn');
+    const unreadBadge = $('unreadBadge');
+    const toast = $('toast');
 
     const modules = {
       notices: 'notices.html', routine: 'routine.html', exams: 'exam-routine.html',
-      announcements: 'announcements.html', documents: 'documents.html', students: 'students.html',
+      announcements: 'notices.html', documents: 'documents.html', students: 'students.html',
       reps: 'reps.html', teachers: 'teachers.html'
     };
 
     /* ===== helpers ===== */
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
     function setStatus(msg, cls) {
       statusLine.textContent = msg;
       statusLine.className = 'status-line' + (cls ? ' ' + cls : '');
@@ -579,95 +619,135 @@
       if (file.type === 'image/png' || file.type === 'image/jpeg' || ['png', 'jpg', 'jpeg'].includes(ext)) return 'image';
       return null;
     }
-    function button(label, onClick, cls) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'btn' + (cls ? ' ' + cls : '');
-      b.textContent = label;
-      b.addEventListener('click', onClick);
-      return b;
-    }
+    function isStaff() { return ['root', 'admin', 'rep'].includes(session && session.role); }
 
-    /* ===== rendering ===== */
+    /* ===== list ===== */
     function render() {
       const list = notices.filter(n => filter === 'all' || n.tag === filter);
       countLabel.textContent = list.length + (list.length === 1 ? ' item' : ' items');
       noticeList.innerHTML = '';
       if (!list.length) {
-        const e = document.createElement('div');
-        e.className = 'empty';
-        e.textContent = 'no notices here yet.';
-        noticeList.appendChild(e);
-        return;
+        noticeList.appendChild(el('div', 'empty', 'no notices here yet.'));
+      } else {
+        list.forEach((n, i) => noticeList.appendChild(makeCard(n, i)));
       }
-      list.forEach((n, i) => noticeList.appendChild(makeCard(n, i)));
+      if (selectedId && !notices.some(n => n.id === selectedId)) selectedId = null;
+      renderReader();
     }
 
     function makeCard(n, i) {
-      const el = document.createElement('article');
-      el.className = 'notice-card ' + (n.tag || 'general');
-      el.style.setProperty('--i', i);
-      el.setAttribute('role', 'listitem');
+      const card = el('article', 'notice-card ' + (n.tag || 'general') + (n.pinned ? ' pinned' : '') + (n.id === selectedId ? ' active' : ''));
+      card.dataset.id = n.id;
+      card.style.setProperty('--i', i);
+      card.setAttribute('role', 'listitem');
+      card.tabIndex = 0;
 
-      const top = document.createElement('div');
-      top.className = 'nc-top';
-      const date = document.createElement('span');
-      date.className = 'nc-date';
-      date.textContent = fmtDate(n.created_at);
-      const tag = document.createElement('span');
-      tag.className = 'pill';
-      tag.textContent = n.tag || 'general';
-      top.append(date, tag);
-      if (n.file_url) {
-        const f = document.createElement('span');
-        f.className = 'pill file';
-        f.textContent = n.file_type === 'pdf' ? 'pdf' : 'image';
-        top.appendChild(f);
-      }
+      const top = el('div', 'nc-top');
+      top.appendChild(el('span', 'nc-date', fmtDate(n.created_at)));
+      top.appendChild(el('span', 'pill', n.tag || 'general'));
+      if (n.pinned) top.appendChild(el('span', 'pill pin', 'pinned'));
+      if (n.file_url) top.appendChild(el('span', 'pill file', n.file_type === 'pdf' ? 'pdf' : 'image'));
+      card.appendChild(top);
+      card.appendChild(el('h2', 'nc-title', n.title));
+      if (n.body) card.appendChild(el('p', 'nc-body', n.body));
 
-      const title = document.createElement('h2');
-      title.className = 'nc-title';
-      title.textContent = n.title;
-      el.append(top, title);
-
-      if (n.body) {
-        const body = document.createElement('p');
-        body.className = 'nc-body';
-        body.textContent = n.body;
-        el.appendChild(body);
-      }
-
-      const actions = document.createElement('div');
-      actions.className = 'nc-actions';
-      if (n.file_url) {
-        actions.appendChild(button('preview ' + (n.file_type === 'pdf' ? 'pdf' : 'image'), () => openPreview(n)));
-      }
-      if (canEdit) {
-        actions.appendChild(button('edit', () => openForm(n)));
-        actions.appendChild(button('delete', () => removeNotice(n), 'danger'));
-      }
-      if (actions.children.length) el.appendChild(actions);
-      return el;
+      card.addEventListener('click', () => selectNotice(n.id));
+      card.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectNotice(n.id); }
+      });
+      return card;
     }
 
+    /* ===== reader: the selected notice and its attachment ===== */
+    function selectNotice(id) {
+      selectedId = id;
+      document.querySelectorAll('.notice-card').forEach(c => c.classList.toggle('active', c.dataset.id === id));
+      unseen.delete(id);
+      updateBadge();
+      renderReader();
+      readerEl.classList.add('open');   // phones: slides the notice over the list
+      readerEl.scrollTop = 0;
+    }
+    function closeReader() {
+      readerEl.classList.remove('open');
+    }
+
+    function renderReader() {
+      readerBody.innerHTML = '';
+      const n = notices.find(x => x.id === selectedId);
+      if (!n) {
+        readerBody.appendChild(el('div', 'reader-empty', 'select a notice to read it here.'));
+        return;
+      }
+
+      const top = el('div', 'r-top');
+      top.appendChild(el('span', 'nc-date', fmtDate(n.created_at)));
+      top.appendChild(el('span', 'pill', n.tag || 'general'));
+      if (n.pinned) top.appendChild(el('span', 'pill pin', 'pinned'));
+      readerBody.appendChild(top);
+      readerBody.appendChild(el('h2', 'r-title', n.title));
+      if (n.body) readerBody.appendChild(el('p', 'r-body', n.body));
+
+      if (n.file_url) {
+        const wrap = el('div', 'r-preview');
+        if (n.file_type === 'pdf') {
+          wrap.appendChild(el('p', 'r-note', 'if the preview stays blank (some iPhone browsers do this), use open in tab.'));
+          const frame = document.createElement('iframe');
+          frame.className = 'preview-frame';
+          frame.src = n.file_url;
+          frame.title = n.file_name || 'pdf preview';
+          wrap.appendChild(frame);
+        } else {
+          const img = new Image();
+          img.className = 'preview-img';
+          img.src = n.file_url;
+          img.alt = n.file_name || 'notice image';
+          wrap.appendChild(img);
+        }
+        readerBody.appendChild(wrap);
+      }
+
+      const acts = el('div', 'r-actions');
+      if (n.file_url) {
+        const open = el('a', 'btn', 'open in tab');
+        open.href = n.file_url;
+        open.target = '_blank';
+        open.rel = 'noopener';
+        acts.appendChild(open);
+      }
+      if (canEdit) {
+        const edit = el('button', 'btn', 'edit'); edit.type = 'button';
+        edit.addEventListener('click', () => editNotice(n));
+        const del = el('button', 'btn danger', 'delete'); del.type = 'button';
+        del.addEventListener('click', () => removeNotice(n));
+        acts.append(edit, del);
+      }
+      if (acts.children.length) readerBody.appendChild(acts);
+    }
+
+    $('readerBack').addEventListener('click', closeReader);
+
     /* ===== data ===== */
-    async function loadNotices() {
+    async function loadNotices(opts = {}) {
       if (!sb) {
-        notices = SAMPLE.slice();
+        notices = SAMPLE.map(x => ({ ...x }));
         setStatus('sample notices · connect supabase to load the real board');
         render();
         return;
       }
-      setStatus('loading…');
-      const { data, error } = await sb.from('notices').select('*').order('created_at', { ascending: false });
+      if (!opts.quiet) setStatus('loading…');
+      const { data, error } = await sb.from('notices').select('*').order('pinned', { ascending: false }).order('created_at', { ascending: false });
       if (error) {
-        notices = [];
-        setStatus('could not load notices: ' + error.message, 'err');
-        render();
+        if (!opts.quiet) {
+          notices = [];
+          setStatus('could not load notices: ' + error.message, 'err');
+          render();
+        }
         return;
       }
       notices = data || [];
-      setStatus(canEdit ? 'signed in as ' + session.role : 'read-only · log in with the shell to post');
+      announceNew(notices);
+      if (!opts.quiet) setStatus(canEdit ? 'signed in as ' + session.role : 'read-only · log in with the shell to post');
       render();
     }
 
@@ -704,7 +784,7 @@
 
       setStatus('saving…');
       saveBtn.disabled = true;
-      const row = { title, body: bodyIn.value.trim(), tag: tagIn.value, ...fileRow };
+      const row = { title, body: bodyIn.value.trim(), tag: tagIn.value, pinned: pinIn.checked, ...fileRow };
       const old = editingId ? notices.find(n => n.id === editingId) : null;
       const q = editingId
         ? sb.from('notices').update(row).eq('id', editingId)
@@ -728,6 +808,8 @@
       const { error } = await sb.from('notices').delete().eq('id', n.id);
       if (error) { setStatus('delete failed: ' + error.message, 'err'); return; }
       if (n.file_path) await sb.storage.from(BUCKET).remove([n.file_path]);
+      selectedId = null;
+      closeReader();
       setStatus('deleted', 'ok');
       await loadNotices();
     }
@@ -742,6 +824,7 @@
         titleIn.value = n.title;
         bodyIn.value = n.body || '';
         tagIn.value = n.tag || 'general';
+        pinIn.checked = !!n.pinned;
         currentFile.textContent = n.file_url
           ? 'current file: ' + n.file_name + ' · keeps this unless you choose a new one'
           : 'no file attached · optional: png, jpg, jpeg or pdf, up to ' + MAX_MB + ' MB';
@@ -752,46 +835,23 @@
       formWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
       titleIn.focus();
     }
+    function editNotice(n) {
+      closeReader();   // on phones the reader covers the form, so close it first
+      openForm(n);
+    }
     function closeForm() {
       editingId = null;
       noticeForm.reset();
       formWrap.classList.add('hidden');
     }
 
-    /* ===== preview ===== */
-    function openPreview(n) {
-      previewTitle.textContent = n.file_name || 'preview';
-      previewView.innerHTML = '';
-      if (n.file_type === 'pdf') {
-        const f = document.createElement('iframe');
-        f.src = n.file_url;
-        f.title = n.file_name || 'pdf preview';
-        previewView.appendChild(f);
-      } else {
-        const img = new Image();
-        img.src = n.file_url;
-        img.alt = n.file_name || 'image preview';
-        previewView.appendChild(img);
-      }
-      previewOpen.href = n.file_url;
-      previewModal.classList.remove('hidden');
-      $('previewClose').focus();
-    }
-    function closePreview() {
-      previewModal.classList.add('hidden');
-      previewView.innerHTML = '';   // stops a PDF from loading in the background
-    }
-    previewModal.addEventListener('click', e => { if (e.target === previewModal) closePreview(); });
-    $('previewClose').addEventListener('click', closePreview);
-
     /* ===== access ===== */
     function applyAccess() {
-      canEdit = !!session && ['rep', 'admin', 'root'].includes(session.role);
+      canEdit = isStaff();
       newBtn.classList.toggle('hidden', !canEdit);
       if (!canEdit) closeForm();
       render();
     }
-
     async function loadRole(user) {
       let role = 'viewer';
       const { data: row, error } = await sb.from('roles').select('role').eq('user_id', user.id).maybeSingle();
@@ -815,7 +875,7 @@
     $('cancelBtn').addEventListener('click', closeForm);
     noticeForm.addEventListener('submit', saveNotice);
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && !previewModal.classList.contains('hidden')) closePreview();
+      if (e.key === 'Escape' && readerEl.classList.contains('open')) closeReader();
     });
 
     /* ===== windows: hide, maximise ===== */
@@ -828,8 +888,22 @@
     document.querySelectorAll('.wbtns .max').forEach(b => {
       b.addEventListener('click', () => b.closest('[data-win]').classList.toggle('maxed'));
     });
-    document.querySelectorAll('.wbtns .close, .wbtns .min').forEach(b => {
-      b.addEventListener('click', () => setWin(b.closest('[data-win]').dataset.win, false));
+    /* minimise: a maximised window returns to a resizable one; a resizable one goes back to the homepage
+       close: the shell just hides; the board goes back to the homepage */
+    document.querySelectorAll('.wbtns .min').forEach(b => {
+      b.addEventListener('click', () => {
+        const win = b.closest('[data-win]');
+        if (win.classList.contains('maxed')) { win.classList.remove('maxed'); return; }
+        if (win.dataset.win === 'shell') setWin('shell', false);
+        else window.location.href = 'homepage.html';
+      });
+    });
+    document.querySelectorAll('.wbtns .close').forEach(b => {
+      b.addEventListener('click', () => {
+        const name = b.closest('[data-win]').dataset.win;
+        if (name === 'shell') setWin('shell', false);
+        else window.location.href = 'homepage.html';
+      });
     });
     document.querySelectorAll('.tb-task').forEach(b => {
       b.addEventListener('click', () => {
@@ -869,7 +943,6 @@
       taskWho.textContent = label;
       shellPrompt.textContent = (session ? session.email.split('@')[0] : 'guest') + ' $';
     }
-
     async function signIn(email, password) {
       if (!sb) {
         print(['supabase is not connected yet.', 'add your project url and anon key at the top of this file.'], 'err');
@@ -972,9 +1045,81 @@
       shellOut.scrollTop = shellOut.scrollHeight;
     });
 
-    /* ===== start: load notices, then restore a rep's session if one exists ===== */
+    /* ===== notifications: alerts when a new notice or announcement is posted ===== */
+    const knownIds = new Set();   // notices this page has already seen
+    const unseen = new Set();     // arrived since the page opened and not yet read
+    let firstLoad = true;
+    let notifyOn = false;
+    let toastTimer = null;
+
+    function announceNew(list) {
+      const fresh = firstLoad ? [] : list.filter(n => !knownIds.has(n.id));
+      list.forEach(n => knownIds.add(n.id));
+      firstLoad = false;
+      if (!fresh.length) return;
+      fresh.forEach(n => unseen.add(n.id));
+      updateBadge();
+      if (notifyOn) fresh.forEach(notifyUser);
+    }
+    function notifyUser(n) {
+      showToast('new ' + (n.tag || 'notice') + ': ' + n.title, n.id);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          const note = new Notification('NEUROX // CSE-03', { body: n.title, tag: n.id });
+          note.onclick = () => { window.focus(); selectNotice(n.id); note.close(); };
+        } catch (e) { /* some browsers only allow notifications from a service worker */ }
+      }
+    }
+    function showToast(msg, id) {
+      $('toastText').textContent = msg;
+      toast.dataset.id = id;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 7000);
+    }
+    function updateBadge() {
+      const count = [...unseen].filter(id => knownIds.has(id)).length;
+      unreadBadge.textContent = count;
+      unreadBadge.classList.toggle('hidden', count === 0);
+    }
+    function readPref() {
+      try { return localStorage.getItem('neurox_notify') === '1'; } catch (e) { return false; }
+    }
+    function savePref(on) {
+      try { localStorage.setItem('neurox_notify', on ? '1' : '0'); } catch (e) { /* storage blocked: the setting just won't stick */ }
+    }
+    function paintBell() {
+      notifyBtn.classList.toggle('primary', notifyOn);
+      $('notifyLabel').textContent = notifyOn ? 'notifications on' : 'notify me';
+    }
+    async function toggleNotify() {
+      if (notifyOn) {
+        notifyOn = false; savePref(false); paintBell();
+        setStatus('notifications off');
+        return;
+      }
+      let perm = 'denied';
+      if ('Notification' in window) {
+        perm = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+      }
+      notifyOn = true; savePref(true); paintBell();
+      setStatus(perm === 'granted'
+        ? 'notifications on · you will be alerted when something new is posted while this page is open'
+        : 'notifications on, in-page only · allow system notifications in your browser to get them elsewhere', 'ok');
+    }
+    notifyBtn.addEventListener('click', toggleNotify);
+    toast.addEventListener('click', () => {
+      const id = toast.dataset.id;
+      toast.classList.add('hidden');
+      if (id) selectNotice(id);
+    });
+
+    /* ===== start: load notices, then restore a signed-in staff session ===== */
     (async function init() {
+      notifyOn = readPref();
+      paintBell();
       await loadNotices();
+      setInterval(() => { if (sb && !document.hidden) loadNotices({ quiet: true }); }, 60000);
       if (sb) {
         const { data } = await sb.auth.getSession();
         if (data && data.session) await loadRole(data.session.user);

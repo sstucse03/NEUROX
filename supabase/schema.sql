@@ -125,3 +125,16 @@ drop policy if exists "staff write exams" on exams;
 create policy "staff write exams" on exams for all
   using (public.my_role() in ('root', 'admin', 'rep'))
   with check (public.my_role() in ('root', 'admin', 'rep'));
+
+-- ---------- pinned notices (added with the notice board update) ----------
+alter table notices add column if not exists pinned boolean not null default false;
+
+-- ---------- live alerts (homepage bell) ----------
+-- realtime sends changes to the homepage; the three tables must be in the publication
+do $$ begin
+  alter publication supabase_realtime add table notices, routine_slots, exams;
+exception when duplicate_object then null;
+end $$;
+alter table notices replica identity full;
+alter table routine_slots replica identity full;
+alter table exams replica identity full;

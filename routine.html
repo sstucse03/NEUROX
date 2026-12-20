@@ -25,6 +25,7 @@
       --edge-soft: rgba(59, 130, 246, .16);
       --crimson: #e11d48;
       --ease: cubic-bezier(.2, .7, .2, 1);
+      --kit: #3b82f6;
       color-scheme: dark;
     }
 
@@ -88,11 +89,23 @@
     .window {
       position: relative;
       width: min(1200px, 100%);
+      min-width: 320px;
+      min-height: 360px;
+      max-width: 100%;
       background: linear-gradient(180deg, var(--win-2), var(--win) 70%);
       border: 1px solid var(--edge);
       box-shadow: 0 20px 50px rgba(0, 0, 0, .5), 0 0 40px rgba(59, 130, 246, .12);
       animation: rise .8s var(--ease) both;
-      overflow: hidden;
+      overflow: auto;
+      resize: both;          /* windowed mode: drag the corner to resize, like a desktop window */
+    }
+    /* maximised: fills the screen above the taskbar; minimise brings it back to a resizable window */
+    .window.maxed, .win-shell.floating.maxed {
+      position: fixed; top: 0; left: 0; right: 0;
+      bottom: calc(56px + env(safe-area-inset-bottom));
+      width: auto; height: auto; max-width: none; min-width: 0; min-height: 0;
+      margin: 0; resize: none; overflow-y: auto;
+      border: 0; animation: none; z-index: 20;
     }
     .hud { position: relative; }
     .hud::before, .hud::after {
@@ -327,6 +340,7 @@
     .win-shell.floating {
       position: fixed; right: 16px; bottom: 72px; z-index: 45;
       width: min(440px, calc(100vw - 32px));
+      resize: both; min-width: 280px; min-height: 240px; overflow: auto;
     }
     .shell-body {
       height: 260px; overflow-y: auto; padding: 12px 14px 6px;
@@ -397,6 +411,7 @@
 
     /* ---------- phones and small tablets ---------- */
     @media (max-width: 899px) {
+      .window, .win-shell.floating { resize: none; }   /* phones: windows stay full width */
       .layout { grid-template-columns: 1fr; padding: 14px 14px 20px; }
       .page-head { padding: 18px 16px 14px; }
       .hud-strip { grid-template-columns: 1fr; }
@@ -420,6 +435,16 @@
       .cal-grid { gap: 4px; }
       .wk-lbl { font-size: 9.5px; }
     }
+
+
+    /* ---------- the class happening right now ---------- */
+    .tag-live {
+      display: inline-block; margin-left: 8px; vertical-align: middle;
+      font-family: 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: .14em;
+      padding: 2px 6px; background: #fff; color: var(--accent-lo);
+      animation: pulse 1s steps(2) infinite;
+    }
+    .slot.live { outline: 1px solid #fff; outline-offset: 3px; box-shadow: 0 0 30px rgba(255, 255, 255, .35); }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
@@ -701,6 +726,26 @@
       });
     }
 
+    /* ===== live class: only for today's schedule ===== */
+    function isLiveNow(s) {
+      const now = new Date();
+      if (ymd(selected) !== ymd(now)) return false;
+      if (s.day_of_week !== now.getDay()) return false;
+      const mins = now.getHours() * 60 + now.getMinutes();
+      return mins >= toMin(s.start_time) && mins < toMin(s.end_time);
+    }
+    function updateLive() {
+      document.querySelectorAll('.slot[data-id]').forEach(el => {
+        const s = slots.find(x => String(x.id) === el.dataset.id);
+        if (!s) return;
+        const live = isLiveNow(s);
+        el.classList.toggle('live', live);
+        const tag = el.querySelector('.tag-live');
+        if (live && !tag) el.querySelector('.subj').appendChild(h('span', 'tag-live', 'live now'));
+        if (!live && tag) tag.remove();
+      });
+    }
+
     /* ===== day list ===== */
     function renderDay() {
       $('dayTitle').textContent = DAY_NAMES[selected.getDay()] + ' · ' + selected.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase();
@@ -711,13 +756,15 @@
       items.forEach((s, i) => list.appendChild(slotCard(s, i)));
     }
     function slotCard(s, i) {
-      const el = h('article', 'slot' + (s.is_major ? ' major' : ''));
+      const el = h('article', 'slot' + (s.is_major ? ' major' : '') + (isLiveNow(s) ? ' live' : ''));
+      el.dataset.id = s.id;
       el.style.setProperty('--i', i);
       el.appendChild(h('div', 'time', fmtTime(s.start_time) + '\n→ ' + fmtTime(s.end_time)));
 
       const mid = h('div');
       const subj = h('div', 'subj', s.subject);
       if (s.is_major) subj.appendChild(h('span', 'tag-major', 'major'));
+      if (isLiveNow(s)) subj.appendChild(h('span', 'tag-live', 'live now'));
       mid.appendChild(subj);
       mid.appendChild(h('div', 'meta', [s.teacher, s.room ? 'room ' + s.room : ''].filter(Boolean).join(' · ')));
       el.appendChild(mid);
@@ -835,8 +882,22 @@
       win.classList.toggle('hidden', !show);
       document.querySelectorAll('.tb-task[data-target="' + name + '"]').forEach(b => b.classList.toggle('on', show));
     }
-    document.querySelectorAll('.wbtns .close, .wbtns .min').forEach(b => {
-      b.addEventListener('click', () => setWin(b.closest('[data-win]').dataset.win, false));
+    /* minimise: a maximised window returns to a resizable one; a resizable one goes back to the homepage
+       close: the shell just hides; the page goes back to the homepage */
+    document.querySelectorAll('.wbtns .min').forEach(b => {
+      b.addEventListener('click', () => {
+        const win = b.closest('[data-win]');
+        if (win.classList.contains('maxed')) { win.classList.remove('maxed'); return; }
+        if (win.dataset.win === 'shell') setWin('shell', false);
+        else window.location.href = 'homepage.html';
+      });
+    });
+    document.querySelectorAll('.wbtns .close').forEach(b => {
+      b.addEventListener('click', () => {
+        const name = b.closest('[data-win]').dataset.win;
+        if (name === 'shell') setWin('shell', false);
+        else window.location.href = 'homepage.html';
+      });
     });
     document.querySelectorAll('.wbtns .max').forEach(b => {
       b.addEventListener('click', () => b.closest('[data-win]').classList.toggle('maxed'));
@@ -875,7 +936,7 @@
 
     const modules = {
       notices: 'notices.html', routine: 'routine.html', exams: 'exam-routine.html',
-      announcements: 'announcements.html', documents: 'documents.html', students: 'students.html',
+      announcements: 'notices.html', documents: 'documents.html', students: 'students.html',
       reps: 'reps.html', teachers: 'teachers.html'
     };
 
@@ -1004,7 +1065,7 @@
         const { data } = await sb.auth.getSession();
         if (data && data.session) await loadRole(data.session.user);
       }
-      setInterval(renderHud, 30000);
+      setInterval(() => { renderHud(); updateLive(); }, 30000);
     })();
   </script>
 </body>
