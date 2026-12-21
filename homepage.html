@@ -505,6 +505,8 @@
     </div>
   </footer>
 
+  <div class="live-panel hidden" id="livePanel" role="group" aria-label="alert types"></div>
+  <div class="live-toast hidden" id="liveToast" role="status" aria-live="polite"></div>
   <script>
     /* ===== Supabase: fill these in once your project exists ===== */
     const SUPABASE_URL = 'YOUR_PROJECT_URL';
@@ -1067,7 +1069,5 @@
     setInterval(checkReminders, 30000);
     setInterval(refreshData, 600000);
   </script>
-  <div class="live-panel hidden" id="livePanel" role="group" aria-label="alert types"></div>
-  <div class="live-toast hidden" id="liveToast" role="status" aria-live="polite"></div>
 </body>
 </html>
