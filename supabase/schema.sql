@@ -138,3 +138,64 @@ end $$;
 alter table notices replica identity full;
 alter table routine_slots replica identity full;
 alter table exams replica identity full;
+
+-- ---------- background push alerts (homepage bell) ----------
+-- set YOUR_PROJECT_REF (the part before .supabase.co) and YOUR_ANON_KEY (the public anon key) before running
+create extension if not exists pg_net;
+create extension if not exists pg_cron;
+
+create table if not exists push_subscriptions (
+  endpoint text primary key,
+  p256dh text not null,
+  auth text not null,
+  alert_types jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+alter table push_subscriptions enable row level security;
+
+drop policy if exists "visitors subscribe" on push_subscriptions;
+create policy "visitors subscribe" on push_subscriptions for insert
+  with check (true);
+
+drop policy if exists "visitors update own prefs" on push_subscriptions;
+create policy "visitors update own prefs" on push_subscriptions for update
+  using (true) with check (true);
+-- no select policy: browsers cannot read other people's subscriptions; only the edge function (service role) can
+
+create table if not exists sent_alerts (
+  key text primary key,
+  sent_at timestamptz not null default now()
+);
+alter table sent_alerts enable row level security;   -- no policies: only the edge function touches it
+
+create or replace function public.push_change() returns trigger
+language plpgsql as $$
+begin
+  perform net.http_post(
+    url := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-alerts',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer YOUR_ANON_KEY'),
+    body := jsonb_build_object('type', TG_ARGS[0], 'record', to_jsonb(NEW))
+  );
+  return NEW;
+end $$;
+
+drop trigger if exists notices_push on notices;
+create trigger notices_push after insert or update on notices
+  for each row execute function public.push_change('notice');
+
+drop trigger if exists routine_push on routine_slots;
+create trigger routine_push after insert or update on routine_slots
+  for each row execute function public.push_change('routine');
+
+drop trigger if exists exams_push on exams;
+create trigger exams_push after insert or update on exams
+  for each row execute function public.push_change('exam');
+
+-- every minute: reminders for classes and exams
+select cron.schedule('neurox-alerts-minute', '* * * * *', $$
+  select net.http_post(
+    url := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-alerts',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer YOUR_ANON_KEY'),
+    body := '{"type":"tick"}'::jsonb
+  );
+$$);

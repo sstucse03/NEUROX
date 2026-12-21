@@ -370,6 +370,13 @@
     .live-toast { position: fixed; right: 16px; bottom: 72px; z-index: 60; max-width: min(360px, calc(100vw - 32px)); padding: 12px 14px; background: linear-gradient(180deg, var(--win-2), var(--win)); border: 1px solid var(--neon-hi); box-shadow: 0 0 24px rgba(180, 77, 255, .35); font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .06em; line-height: 1.5; color: var(--ink); cursor: pointer; animation: drop .3s var(--ease) both; }
     .live-toast.hidden { display: none; }
     .live-toast::before { content: "live"; display: block; margin-bottom: 4px; color: var(--neon-hi); font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; }
+    .live-cfg { flex: none; width: 30px; height: 30px; border: 1px solid var(--edge-soft); color: var(--ink-dim); font-size: 14px; transition: color .2s, border-color .2s; }
+    .live-cfg:hover { color: var(--ice); border-color: var(--ice); }
+    .live-panel { position: fixed; right: 12px; bottom: 64px; z-index: 61; width: min(280px, calc(100vw - 24px)); padding: 10px 12px; background: linear-gradient(180deg, var(--win-2), var(--win)); border: 1px solid var(--edge); box-shadow: 0 0 22px rgba(180, 77, 255, .3); font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .06em; }
+    .live-panel.hidden { display: none; }
+    .live-panel::before { content: "alert types"; display: block; margin-bottom: 6px; color: var(--neon-hi); font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; }
+    .live-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; color: var(--ink); cursor: pointer; }
+    .live-row input { width: 16px; height: 16px; accent-color: var(--neon); }
   </style>
 </head>
 <body>
@@ -492,6 +499,7 @@
     <button class="tb-task on" data-target="about">about.txt</button>
     <div class="tb-right">
       <button class="live-bell" id="liveBell" type="button" aria-pressed="false" title="alerts off"><span class="live-dot"></span>alerts<span class="live-badge hidden" id="liveBadge">0</span></button>
+      <button class="live-cfg" id="liveCfg" type="button" aria-label="alert types" title="choose alert types">⚙</button>
       <span class="who" id="taskWho">guest</span>
       <button class="help-btn" id="helpBtn" aria-label="Show shell help" title="shell help">?</button>
     </div>
@@ -501,6 +509,7 @@
     /* ===== Supabase: fill these in once your project exists ===== */
     const SUPABASE_URL = 'YOUR_PROJECT_URL';
     const SUPABASE_KEY = 'YOUR_ANON_KEY';   // public anon key only, never the service key
+    const VAPID_PUBLIC_KEY = 'YOUR_VAPID_PUBLIC_KEY';   // public key only; the private key goes in Supabase secrets
     const sb = (window.supabase && !SUPABASE_URL.startsWith('YOUR_'))
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
       : null;
@@ -816,20 +825,59 @@
 
     Promise.allSettled([loadHomeNotices(), restoreSession(), loadNextExam()]);
 
-    /* ===== live alerts: new notices, class routine and exam changes ===== */
+    /* ===== live alerts: notices, class routine, exams and reminders ===== */
     const LIVE_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const ALERT_TYPES = {
+      class: 'Upcoming class (15 min before)',
+      exam: 'Upcoming exam (within 3 days)',
+      announce: 'Announcements',
+      important: 'Pinned and urgent notices',
+      changes: 'Routine and exam changes'
+    };
     const liveBell = document.getElementById('liveBell');
     const liveBadge = document.getElementById('liveBadge');
     const liveToast = document.getElementById('liveToast');
-    let liveOn = false;      // alerts on or off, shared with the notice board through the same setting
+    const liveCfg = document.getElementById('liveCfg');
+    const livePanel = document.getElementById('livePanel');
+    let liveOn = false;        // alerts on or off, shared with the notice board through the same setting
     let liveUnread = 0;
     let liveTimer = null;
+    let alertOn = {};          // which alert types are switched on
+    let routineSlots = [];     // class routine, kept fresh for reminders
+    let examList = [];         // exams, kept fresh for reminders
 
+    function readJSON(key, fallback) {
+      try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
+    }
+    function writeJSON(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage blocked: the setting just won't stick */ }
+    }
     function livePref() {
       try { return localStorage.getItem('neurox_notify') === '1'; } catch (e) { return false; }
     }
     function liveSavePref(on) {
       try { localStorage.setItem('neurox_notify', on ? '1' : '0'); } catch (e) { /* storage blocked: the setting just won't stick */ }
+    }
+    function loadAlertTypes() {
+      const saved = readJSON('neurox_alert_types', {});
+      Object.keys(ALERT_TYPES).forEach(k => { alertOn[k] = saved[k] !== false; });   // everything on by default
+    }
+    function buildPanel() {
+      livePanel.innerHTML = '';
+      Object.entries(ALERT_TYPES).forEach(([key, label]) => {
+        const row = document.createElement('label');
+        row.className = 'live-row';
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = alertOn[key];
+        box.addEventListener('change', () => {
+          alertOn[key] = box.checked;
+          writeJSON('neurox_alert_types', alertOn);
+          savePushPrefs();
+        });
+        row.append(box, document.createTextNode(label));
+        livePanel.appendChild(row);
+      });
     }
     function paintLive() {
       liveBell.classList.toggle('on', liveOn);
@@ -841,34 +889,39 @@
     async function toggleLive() {
       if (liveOn) {
         liveOn = false; liveSavePref(false); paintLive();
+        savePushPrefs();
         return;
       }
       if ('Notification' in window && Notification.permission === 'default') {
         await Notification.requestPermission();
       }
       liveOn = true; liveSavePref(true); paintLive();
+      if ('Notification' in window && Notification.permission === 'granted') enablePush().catch(e => console.warn(e));
     }
 
-    function liveMessage(kind, ev, row) {
-      const verb = ev === 'INSERT' ? 'added' : 'updated';
-      if (kind === 'notice') {
-        return { text: ev === 'DELETE' ? 'a notice was removed' : 'notice ' + verb + ': ' + row.title, target: 'notices.html' };
-      }
-      if (kind === 'routine') {
-        const when = row.day_of_week != null
-          ? LIVE_DAYS[row.day_of_week] + (row.start_time ? ' ' + String(row.start_time).slice(0, 5) : '')
-          : '';
-        return {
-          text: ev === 'DELETE' ? 'a class routine slot was removed' : 'class routine ' + verb + ': ' + row.subject + (when ? ' · ' + when : ''),
-          target: 'routine.html'
-        };
-      }
-      return {
-        text: ev === 'DELETE' ? 'an exam was removed' : 'exam ' + verb + ': ' + row.subject + (row.exam_date ? ' · ' + row.exam_date : ''),
-        target: 'exam-routine.html'
-      };
+    /* once-per-day memory so a reminder is not repeated on every check or reload */
+    function firedToday(key) {
+      const today = new Date().toDateString();
+      const store = readJSON('neurox_fired', { day: '', keys: [] });
+      if (store.day !== today) { store.day = today; store.keys = []; }
+      if (store.keys.includes(key)) return true;
+      store.keys.push(key);
+      writeJSON('neurox_fired', store);
+      return false;
     }
 
+    function fireAlert(type, text, target) {
+      if (!liveOn || !alertOn[type]) return;
+      liveUnread += 1;
+      paintLive();
+      showLiveToast(text, target);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          const note = new Notification('NEUROX // CSE-03', { body: text, tag: text });
+          note.onclick = () => { window.focus(); location.href = target; note.close(); };
+        } catch (e) { /* some browsers only allow notifications from a service worker */ }
+      }
+    }
     function showLiveToast(text, target) {
       liveToast.textContent = text;
       liveToast.dataset.target = target;
@@ -877,19 +930,84 @@
       liveTimer = setTimeout(() => liveToast.classList.add('hidden'), 8000);
     }
 
-    function liveEvent(kind, payload) {
+    /* pinned, urgent and announcement notices alert; ordinary notices do not */
+    function noticeType(row) {
+      if (row.tag === 'announcement') return 'announce';
+      if (row.pinned || row.tag === 'urgent') return 'important';
+      return null;
+    }
+
+    async function refreshData() {
+      if (!sb) return;
+      const [r, e] = await Promise.all([
+        sb.from('routine_slots').select('id, day_of_week, start_time, end_time, subject, room'),
+        sb.from('exams').select('id, subject, exam_date, start_time')
+      ]);
+      if (!r.error) routineSlots = r.data || [];
+      if (!e.error) examList = e.data || [];
+      checkReminders();
+    }
+
+    function checkReminders() {
       if (!liveOn) return;
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const dayKey = today.toDateString();
+
+      if (alertOn.class) {
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const tKey = tomorrow.toDateString();
+        routineSlots.filter(s => s.day_of_week === tomorrow.getDay() && s.start_time).forEach(s => {
+          const [h, m] = String(s.start_time).split(':').map(Number);
+          const start = new Date(tomorrow);
+          start.setHours(h, m, 0, 0);
+          const label = s.subject + (s.room ? ' · room ' + s.room : '') + ' at ' + String(s.start_time).slice(0, 5);
+          // one day before: at the same time the day before the class
+          if (now >= new Date(start - 86400000) && now < start && !firedToday('class-day-' + s.id + '-' + tKey)) {
+            fireAlert('class', 'class tomorrow: ' + label, 'routine.html');
+          }
+          // night before: from 9 PM the evening before the class
+          if (now.getHours() >= 21 && now < start && !firedToday('class-night-' + s.id + '-' + tKey)) {
+            fireAlert('class', 'tonight, class tomorrow: ' + label, 'routine.html');
+          }
+        });
+      }
+      if (alertOn.exam) {
+        examList.forEach(x => {
+          const [y, mo, d] = String(x.exam_date).split('-').map(Number);
+          const days = Math.round((new Date(y, mo - 1, d) - today) / 86400000);
+          if (days >= 0 && days <= 3 && !firedToday('exam-' + x.id + '-' + dayKey)) {
+            const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days';
+            fireAlert('exam', 'exam ' + when + ': ' + x.subject + (x.start_time ? ' · ' + String(x.start_time).slice(0, 5) : ''), 'exam-routine.html');
+          }
+        });
+      }
+    }
+
+    function liveEvent(kind, payload) {
       const ev = payload.eventType;
       const row = (ev === 'DELETE' ? payload.old : payload.new) || {};
-      const m = liveMessage(kind, ev, row);
-      liveUnread += 1;
-      paintLive();
-      showLiveToast(m.text, m.target);
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try {
-          const note = new Notification('NEUROX // CSE-03', { body: m.text, tag: kind + (row.id || '') });
-          note.onclick = () => { window.focus(); location.href = m.target; note.close(); };
-        } catch (e) { /* some browsers only allow notifications from a service worker */ }
+
+      if (kind === 'notice') {
+        if (!liveOn || ev === 'DELETE') return;
+        const type = noticeType(row);
+        if (type) fireAlert(type, (type === 'announce' ? 'announcement: ' : 'important notice: ') + row.title, 'notices.html');
+        return;
+      }
+
+      refreshData();   // keep the reminder lists current after a routine or exam change
+      if (!liveOn) return;
+      const verb = ev === 'INSERT' ? 'added' : 'updated';
+      if (kind === 'routine') {
+        const when = row.day_of_week != null
+          ? LIVE_DAYS[row.day_of_week] + (row.start_time ? ' ' + String(row.start_time).slice(0, 5) : '')
+          : '';
+        const text = ev === 'DELETE' ? 'a class routine slot was removed' : 'class routine ' + verb + ': ' + row.subject + (when ? ' · ' + when : '');
+        fireAlert('changes', text, 'routine.html');
+      } else {
+        const text = ev === 'DELETE' ? 'an exam was removed' : 'exam ' + verb + ': ' + row.subject + (row.exam_date ? ' · ' + row.exam_date : '');
+        fireAlert('changes', text, 'exam-routine.html');
       }
     }
 
@@ -902,7 +1020,38 @@
         .subscribe();
     }
 
+    /* ===== background push: alerts that arrive even when the site is closed ===== */
+    const pushReady = 'serviceWorker' in navigator && 'PushManager' in window;
+    function vapidBytes(b64) {
+      const padded = (b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+      return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
+    }
+    async function enablePush() {
+      if (!pushReady || !sb || VAPID_PUBLIC_KEY.startsWith('YOUR_')) return;
+      const reg = await navigator.serviceWorker.register('sw.js');
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidBytes(VAPID_PUBLIC_KEY) });
+      }
+      const j = sub.toJSON();
+      const { error } = await sb.from('push_subscriptions').upsert(
+        { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, alert_types: { ...alertOn, enabled: liveOn } },
+        { onConflict: 'endpoint' });
+      if (error) console.warn('push subscribe failed:', error.message);
+    }
+    async function savePushPrefs() {
+      if (!pushReady || !sb) return;
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (sub) await sb.from('push_subscriptions').update({ alert_types: { ...alertOn, enabled: liveOn } }).eq('endpoint', sub.endpoint);
+    }
+
     liveBell.addEventListener('click', toggleLive);
+    liveCfg.addEventListener('click', () => livePanel.classList.toggle('hidden'));
+    document.addEventListener('click', e => {
+      if (!livePanel.contains(e.target) && e.target !== liveCfg) livePanel.classList.add('hidden');
+    });
     liveToast.addEventListener('click', () => {
       liveToast.classList.add('hidden');
       liveUnread = 0;
@@ -910,9 +1059,15 @@
       location.href = liveToast.dataset.target || 'notices.html';
     });
     liveOn = livePref();
+    loadAlertTypes();
+    buildPanel();
     paintLive();
     startLive();
+    refreshData();
+    setInterval(checkReminders, 30000);
+    setInterval(refreshData, 600000);
   </script>
+  <div class="live-panel hidden" id="livePanel" role="group" aria-label="alert types"></div>
   <div class="live-toast hidden" id="liveToast" role="status" aria-live="polite"></div>
 </body>
 </html>
