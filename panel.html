@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>panel · neurox</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#ffe27a">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Cinzel:wght@600;800&family=Share+Tech+Mono&display=swap">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #0d0904;
+      --win: #1a1206;
+      --win-2: #2a1f0a;
+      --bar: #3a2a0c;
+      --neon: #ffe27a;        /* neon amber */
+      --neon-hi: #fff4c2;     /* pale amber highlight */
+      --deep: #b8860b;        /* deep amber for gradients */
+      --ice: #ffd98a;         /* links and accents */
+      --crimson: #e11d48;     /* errors and delete only */
+      --ink: #fff8ea;
+      --ink-dim: #c9b48a;
+      --edge: rgba(255, 226, 122, .40);
+      --edge-soft: rgba(255, 226, 122, .14);
+      --ease: cubic-bezier(.2, .7, .2, 1);
+      color-scheme: dark;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: 'Barlow', system-ui, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 60% 45% at 88% -6%, rgba(255, 226, 122, .12), transparent 70%),
+        radial-gradient(ellipse 55% 50% at -4% 18%, rgba(184, 134, 11, .28), transparent 70%);
+      overflow-x: hidden;
+    }
+    a { color: var(--ice); }
+    :focus-visible { outline: 2px solid var(--ice); outline-offset: 3px; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { background: none; border: 0; cursor: pointer; }
+    .hidden { display: none !important; }
+    .spacer { flex: 1; }
+
+    /* ---------- window ---------- */
+    .desktop { position: relative; min-height: 100vh; padding: 56px 16px 96px; display: flex; justify-content: center; align-items: flex-start; }
+    .window {
+      position: relative;
+      width: min(1100px, 100%);
+      min-width: 320px;
+      min-height: 360px;
+      max-width: 100%;
+      resize: both;
+      overflow: auto;
+      background: linear-gradient(180deg, var(--win-2), var(--win) 60%);
+      border: 1px solid var(--edge);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, .5), 0 0 26px rgba(255, 226, 122, .10);
+    }
+    .window.maxed {
+      position: fixed; top: 0; left: 0; right: 0;
+      bottom: calc(56px + env(safe-area-inset-bottom));
+      width: auto; height: auto; max-width: none; min-width: 0; min-height: 0;
+      margin: 0; resize: none; overflow-y: auto; border: 0; z-index: 20;
+    }
+    .titlebar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px 8px 12px;
+      background: linear-gradient(90deg, var(--bar), rgba(58, 42, 12, .4));
+      border-bottom: 1px solid var(--edge-soft);
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em;
+      color: var(--ink-dim); user-select: none;
+    }
+    .titlebar .title { color: var(--neon-hi); }
+    .wbtns { display: inline-flex; gap: 6px; }
+    .wbtns button { width: 18px; height: 16px; border: 1px solid var(--edge); font-size: 10px; line-height: 14px; color: var(--ink-dim); }
+    .wbtns button:hover { background: rgba(255, 226, 122, .2); color: var(--ink); }
+    .wbtns .close:hover { background: var(--crimson); border-color: var(--crimson); color: var(--ink); }
+
+    /* ---------- header ---------- */
+    .page-head { padding: 24px 24px 8px; }
+    .kicker { font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .24em; color: var(--ice); }
+    .page-title { font-family: 'Cinzel', Georgia, serif; font-weight: 800; font-size: 46px; line-height: 1; letter-spacing: .06em; margin-top: 10px; background: linear-gradient(100deg, var(--neon-hi), var(--neon) 50%, var(--deep)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .page-sub { margin-top: 10px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); }
+    .who-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+    .mode { padding: 4px 10px; border: 1px solid var(--edge-soft); font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .14em; color: var(--ink-dim); }
+    .mode.on { color: var(--neon-hi); border-color: var(--neon); }
+
+    /* ---------- buttons ---------- */
+    .btn {
+      font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase;
+      padding: 7px 14px; border: 1px solid var(--edge); border-radius: 999px; color: var(--ink-dim);
+      transition: color .2s, border-color .2s, box-shadow .25s; display: inline-block;
+    }
+    .btn:hover { color: var(--neon-hi); border-color: var(--neon-hi); box-shadow: 0 0 14px rgba(255, 226, 122, .35); }
+    .btn.primary { background: linear-gradient(90deg, var(--neon), var(--deep)); border-color: transparent; color: var(--bg); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+    .tiny { padding: 4px 9px; border: 1px solid var(--edge-soft); font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); }
+    .tiny:hover { color: var(--neon-hi); border-color: var(--neon-hi); }
+    .tiny.del:hover { color: var(--crimson); border-color: var(--crimson); }
+
+    /* ---------- tabs ---------- */
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 24px; border-bottom: 1px solid var(--edge-soft); }
+    .tab { padding: 7px 14px; border: 1px solid var(--edge-soft); font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+    .tab:hover { color: var(--neon-hi); border-color: var(--edge); }
+    .tab.on { color: var(--bg); background: var(--neon-hi); border-color: var(--neon-hi); }
+    .tab.admin-tab::after { content: ' · admin'; color: var(--ice); font-size: 9.5px; }
+    .tab.admin-tab.on::after { color: var(--bg); }
+
+    .content { padding: 20px 24px 28px; }
+    .panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--neon-hi); }
+    .panel-head .line { flex: 1; min-width: 40px; border-bottom: 1px solid var(--edge-soft); }
+    .status { min-height: 22px; margin-top: 10px; font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .06em; color: var(--ink-dim); }
+    .status.err { color: var(--crimson); }
+    .status.ok { color: var(--neon-hi); }
+    .note { margin-top: 10px; font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: .06em; color: var(--ink-dim); line-height: 1.6; }
+
+    /* ---------- lists ---------- */
+    .list { display: grid; gap: 6px; }
+    .row {
+      display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;
+      padding: 10px 14px;
+      background: linear-gradient(160deg, rgba(255, 226, 122, .06), rgba(13, 9, 4, .55));
+      border: 1px solid var(--edge-soft); border-left: 3px solid var(--neon);
+    }
+    .row-name { font-size: 15px; font-weight: 600; color: var(--ink); word-break: break-word; }
+    .row-meta { margin-top: 3px; font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .06em; color: var(--ink-dim); word-break: break-word; }
+    .row-acts { display: flex; gap: 6px; }
+    .empty { padding: 22px 0; text-align: center; font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em; color: var(--ink-dim); }
+
+    /* ---------- forms ---------- */
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+    .field { display: grid; gap: 4px; min-width: 160px; flex: 1; }
+    .field span { font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
+    .field input, .field select {
+      padding: 8px 10px; background: rgba(13, 9, 4, .9); border: 1px solid var(--edge-soft); outline: none; font-size: 15px; color: var(--ink);
+    }
+    .field input:focus, .field select:focus { border-color: var(--neon-hi); }
+    .field select option { background: var(--win); }
+
+    /* ---------- signed-out box ---------- */
+    .signin { max-width: 420px; margin: 24px auto; padding: 22px; border: 1px solid var(--edge); background: linear-gradient(180deg, var(--win-2), var(--win)); }
+    .signin h2 { font-family: 'Cinzel', Georgia, serif; font-size: 22px; color: var(--neon-hi); margin-bottom: 8px; }
+    .signin p { font-size: 14px; color: var(--ink-dim); line-height: 1.55; margin-bottom: 14px; }
+    .signin .form-row { flex-direction: column; align-items: stretch; margin-bottom: 10px; }
+
+    /* ---------- editor dialog ---------- */
+    dialog {
+      width: min(440px, calc(100vw - 32px)); padding: 0;
+      background: linear-gradient(180deg, var(--win-2), var(--win));
+      color: var(--ink); border: 1px solid var(--neon-hi);
+      box-shadow: 0 0 28px rgba(255, 226, 122, .25);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, .6); }
+    .dlg-head { padding: 12px 16px; border-bottom: 1px solid var(--edge-soft); font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .16em; color: var(--neon-hi); }
+    .dlg-body { padding: 16px; display: grid; gap: 12px; max-height: 60vh; overflow-y: auto; }
+    .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--edge-soft); }
+
+    /* ---------- start menu and taskbar ---------- */
+    .start-menu {
+      position: fixed; left: 8px; bottom: 58px; z-index: 35;
+      width: min(290px, calc(100vw - 16px));
+      background: linear-gradient(180deg, var(--win-2), var(--win));
+      border: 1px solid var(--edge); box-shadow: 0 18px 40px rgba(0, 0, 0, .6);
+      padding: 8px 0;
+    }
+    .start-menu .head { padding: 8px 14px 10px; border-bottom: 1px solid var(--edge-soft); font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .16em; color: var(--neon-hi); }
+    .start-menu a { display: flex; align-items: center; gap: 12px; padding: 9px 14px; text-decoration: none; color: var(--ink); font-size: 14px; }
+    .start-menu a:hover { background: rgba(255, 226, 122, .12); color: var(--neon-hi); }
+    .start-menu .dot { width: 8px; height: 8px; background: var(--neon); box-shadow: 0 0 8px var(--neon); flex: none; }
+    .taskbar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+      height: calc(56px + env(safe-area-inset-bottom));
+      padding: 0 10px env(safe-area-inset-bottom);
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(13, 9, 4, .92); border-top: 1px solid var(--edge);
+      font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .1em; overflow-x: auto;
+    }
+    .start-btn { flex: none; padding: 7px 16px; background: linear-gradient(90deg, var(--neon), var(--deep)); color: var(--bg); letter-spacing: .18em; }
+    .tb-link { flex: none; padding: 6px 10px; text-decoration: none; color: var(--ink-dim); border: 1px solid transparent; }
+    .tb-link:hover { color: var(--neon-hi); border-color: var(--edge-soft); }
+    .tb-link.on { color: var(--bg); background: var(--neon-hi); border-color: var(--neon-hi); }
+
+    /* ---------- phones ---------- */
+    @media (max-width: 899px) {
+      .window { resize: none; }
+      .desktop { padding: 52px 12px calc(96px + env(safe-area-inset-bottom)); }
+      .tb-link { padding: 10px 12px; }
+      .start-btn { padding: 10px 18px; }
+      .start-menu { bottom: calc(64px + env(safe-area-inset-bottom)); }
+      .field input, .field select { font-size: 16px; }   /* 16px stops iPhones zooming in on focus */
+    }
+    @media (max-width: 620px) {
+      .page-title { font-size: 36px; }
+      .page-head { padding: 18px 16px 6px; }
+      .tabs, .content { padding-left: 16px; padding-right: 16px; }
+    }
+    
+    /* ===== royal blue and light gold, with shimmer ===== */
+    @keyframes shimmer { 0% { background-position: 150% 0; } 100% { background-position: -150% 0; } }
+    @keyframes glow {
+      0%, 100% { box-shadow: 0 18px 40px rgba(0, 0, 0, .5), 0 0 22px rgba(184, 134, 11, .35); }
+      50%      { box-shadow: 0 18px 40px rgba(0, 0, 0, .5), 0 0 34px rgba(255, 226, 122, .22); }
+    }
+    @keyframes dust { from { background-position: 0 0; } to { background-position: 600px 900px; } }
+    @keyframes sheen { 0% { transform: translateX(-120%); } 100% { transform: translateX(260%); } }
+
+    body::before {
+      content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .28;
+      background-image: radial-gradient(circle, rgba(255, 226, 122, .9) 1px, transparent 1.6px);
+      background-size: 60px 60px;
+      animation: dust 60s linear infinite;
+    }
+    .window { animation: glow 5s ease-in-out infinite; }
+    .page-title {
+      background: linear-gradient(100deg, #ffc53d 0%, #fff4c2 25%, #ffe27a 45%, #ffc53d 60%, #fff4c2 85%, #ffe27a 100%);
+      background-size: 250% 100%;
+      -webkit-background-clip: text; background-clip: text;
+      animation: shimmer 6s linear infinite;
+    }
+    .btn.primary, .start-btn, .tab.on {
+      background: linear-gradient(100deg, #ffc53d 0%, #fff4c2 30%, #ffe27a 50%, #ffc53d 75%);
+      background-size: 250% 100%;
+      animation: shimmer 4s linear infinite;
+      color: #0d0904; border-color: transparent;
+    }
+    .tab.on { border-color: #fff4c2; }
+    .row { position: relative; overflow: hidden; }
+    .row::after {
+      content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; pointer-events: none;
+      background: linear-gradient(100deg, transparent, rgba(255, 244, 194, .14), transparent);
+      animation: sheen 5s ease-in-out infinite;
+    }
+    .cr-badge, .mode.on, .panel-head { text-shadow: 0 0 10px rgba(255, 226, 122, .35); }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+    /* sign-in: a gold light ring that slowly turns around the box */
+    @keyframes ringSpin { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+    .signin { position: relative; isolation: isolate; overflow: hidden; border: 0; background: none; padding: 22px; }
+    .signin::before {
+      content: ''; position: absolute; left: 50%; top: 50%; width: 220%; aspect-ratio: 1; z-index: 0;
+      background: conic-gradient(from 0deg, transparent 0 55%, #b8860b 70%, #ffe27a 78%, #fff4c2 80%, #ffe27a 84%, transparent 96%);
+      animation: ringSpin 5s linear infinite;
+    }
+    .signin::after { content: ''; position: absolute; inset: 1px; z-index: 0; background: linear-gradient(180deg, var(--win-2), var(--win)); }
+    .signin > * { position: relative; z-index: 1; }
+    @media (prefers-reduced-motion: reduce) { .signin::before { animation: none; } }
+  </style>
+</head>
+<body>
+  <div class="desktop">
+    <section class="window" data-win="panel" aria-label="Panel" id="win">
+      <div class="titlebar">
+        <span class="title">panel.exe</span>
+        <span class="spacer"></span>
+        <span class="wbtns"><button class="min" aria-label="Minimise" type="button">–</button><button class="max" aria-label="Maximise" type="button">□</button><button class="close" aria-label="Close" type="button">×</button></span>
+      </div>
+
+      <header class="page-head">
+        <p class="kicker">// cse-03 · panel</p>
+        <h1 class="page-title">PANEL</h1>
+        <p class="page-sub">Class representatives update notices, exams, routine and documents. The admin also manages the class representative, the students, the teachers and accounts.</p>
+        <div class="who-row">
+          <span class="mode" id="modeLabel">signed out</span>
+          <button class="btn hidden" id="signOutBtn" type="button">sign out</button>
+        </div>
+      </header>
+
+      <!-- signed out: sign-in form (connects to Supabase once it is set up) -->
+      <div class="signin" id="signinBox">
+        <h2>sign in</h2>
+        <p>Class representatives and the admin sign in here with their email and password. Accounts are created by the admin.</p>
+        <div class="form-row">
+          <label class="field"><span>email</span><input id="emailIn" type="email" autocomplete="username"></label>
+          <label class="field"><span>password</span><input id="passIn" type="password" autocomplete="current-password"></label>
+        </div>
+        <button class="btn primary" id="signInBtn" type="button">sign in</button>
+        <div class="status" id="signinStatus"></div>
+        <p class="note">sign-in turns on once Supabase is connected. until then, nothing here can be changed.</p>
+      </div>
+
+      <!-- signed in: the workspace -->
+      <div id="workspace" class="hidden">
+        <nav class="tabs" id="tabs" aria-label="panel sections">
+          <button class="tab" data-tab="notices" type="button">notices</button>
+          <button class="tab" data-tab="exams" type="button">exams</button>
+          <button class="tab" data-tab="routine" type="button">routine</button>
+          <button class="tab" data-tab="documents" type="button">documents</button>
+          <button class="tab admin-tab" data-tab="info" data-role="admin" type="button">info</button>
+          <button class="tab admin-tab" data-tab="admin" data-role="admin" type="button">admin</button>
+        </nav>
+
+        <!-- notices -->
+        <section class="content tab-panel hidden" id="tab-notices">
+          <div class="panel-head">notices <span class="line"></span><button class="btn primary" id="add-notices" type="button">+ new</button></div>
+          <div class="list" id="list-notices"></div>
+          <p class="note">pinned and urgent notices alert students on the homepage. changes go live to everyone who visits.</p>
+        </section>
+
+        <!-- exams -->
+        <section class="content tab-panel hidden" id="tab-exams">
+          <div class="panel-head">exam dates <span class="line"></span><button class="btn primary" id="add-exams" type="button">+ add exam</button></div>
+          <div class="list" id="list-exams"></div>
+        </section>
+
+        <!-- routine -->
+        <section class="content tab-panel hidden" id="tab-routine">
+          <div class="panel-head">class routine <span class="line"></span><button class="btn primary" id="add-routine" type="button">+ add class</button></div>
+          <div class="list" id="list-routine"></div>
+        </section>
+
+        <!-- documents: upload to the NEUROX Drive folder -->
+        <section class="content tab-panel hidden" id="tab-documents">
+          <div class="panel-head">documents <span class="line"></span></div>
+          <div class="form-row">
+            <button class="btn primary" id="driveConnect" type="button">connect google drive</button>
+            <span class="note" id="driveWho"></span>
+          </div>
+          <div class="form-row">
+            <label class="field"><span>folder</span><select id="folderSel" disabled><option>connect google drive first</option></select></label>
+            <label class="field"><span>file</span><input id="fileIn" type="file" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg,.doc,.docx,.ppt,.pptx,.xls,.xlsx" disabled></label>
+            <button class="btn primary" id="uploadBtn" type="button" disabled>upload</button>
+          </div>
+          <div class="status" id="uploadStatus"></div>
+          <div class="list" id="uploadLog"></div>
+          <p class="note">files go into the NEUROX folder on Drive and appear on the Documents page within two minutes. Only uploads from this session are listed here.</p>
+        </section>
+
+        <!-- info: admin -->
+        <section class="content tab-panel hidden" id="tab-info">
+          <div class="panel-head">students <span class="line"></span><button class="btn primary" id="add-students" type="button">+ add student</button></div>
+          <div class="list" id="list-students"></div>
+
+          <div class="panel-head" style="margin-top:26px">teachers <span class="line"></span><button class="btn primary" id="add-teachers" type="button">+ add teacher</button></div>
+          <div class="list" id="list-teachers"></div>
+          <p class="note">the Info page shows these lists to visitors.</p>
+        </section>
+
+        <!-- admin -->
+        <section class="content tab-panel hidden" id="tab-admin">
+          <div class="panel-head">class representative <span class="line"></span></div>
+          <div class="row" style="margin-bottom:10px"><div><div class="row-name" id="crNow">—</div><div class="row-meta">current class representative</div></div></div>
+          <div class="form-row">
+            <label class="field"><span>choose from students</span><select id="crSel"></select></label>
+            <button class="btn primary" id="makeCr" type="button">make class rep</button>
+          </div>
+          <div class="status" id="crStatus"></div>
+
+          <div class="panel-head" style="margin-top:26px">accounts <span class="line"></span></div>
+          <div class="form-row">
+            <label class="field"><span>add account by email</span><input id="newAcc" type="email" placeholder="name@example.com"></label>
+            <button class="btn primary" id="addAcc" type="button">add</button>
+          </div>
+          <div class="list" id="accList"></div>
+          <p class="note">only the admin can make a class representative. the admin role itself can't be given here. real accounts are created in Supabase when it is connected.</p>
+        </section>
+      </div>
+
+      <!-- editor dialog -->
+      <dialog id="dlg">
+        <form method="dialog" id="dlgForm">
+          <div class="dlg-head" id="dlgTitle">edit</div>
+          <div class="dlg-body" id="dlgFields"></div>
+          <div class="dlg-actions">
+            <button class="btn" value="cancel" type="submit" formnovalidate>cancel</button>
+            <button class="btn primary" value="save" type="submit">save</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+  </div>
+
+  <!-- start menu -->
+  <div class="start-menu hidden" id="startMenu" role="menu">
+    <div class="head">NEUROX // CSE-03</div>
+    <a href="homepage.html" role="menuitem"><span class="dot"></span>Home</a>
+    <a href="notices.html" role="menuitem"><span class="dot"></span>Notice Board</a>
+    <a href="routine.html" role="menuitem"><span class="dot"></span>Class Routine</a>
+    <a href="exam-routine.html" role="menuitem"><span class="dot"></span>Exam Routine</a>
+    <a href="documents.html" role="menuitem"><span class="dot"></span>Documents / PDF</a>
+    <a href="info.html" role="menuitem"><span class="dot"></span>Info</a>
+    <a href="panel.html" role="menuitem"><span class="dot"></span>Panel</a>
+  </div>
+
+  <!-- taskbar -->
+  <footer class="taskbar">
+    <button class="start-btn" id="startBtn" aria-expanded="false" aria-controls="startMenu" type="button">START</button>
+    <a class="tb-link" href="homepage.html">home</a>
+    <a class="tb-link" href="notices.html">notices</a>
+    <a class="tb-link" href="routine.html">routine</a>
+    <a class="tb-link" href="exam-routine.html">exams</a>
+    <a class="tb-link" href="documents.html">docs</a>
+    <a class="tb-link" href="info.html">info</a>
+    <a class="tb-link on" href="panel.html">panel</a>
+  </footer>
+
+  <script>
+    /* ===== settings =====
+       ROLE_PREVIEW is only for trying the panel on your own computer.
+       Keep it 'guest' on the live site. Real sign-in comes from Supabase. */
+    const ROLE_PREVIEW = 'guest';            // 'guest' | 'cr' | 'admin'
+
+    /* Google Drive upload. Paste the OAuth Client ID from Google Cloud here. */
+    const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID';
+    const DRIVE_ROOT_ID = '1_rPbdc5oZGfWNmyOjOl1drFPeXJe9Pei';   // the NEUROX folder
+    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
+
+    /* ===== sample data: replaced by Supabase tables once connected ===== */
+    const data = {
+      notices: [
+        { title: 'Sample notice', body: 'Replace with a real notice.', tag: 'general', pinned: 'no', date: '2026-12-22' }
+      ],
+      exams: [
+        { subject: 'Sample subject', date: '2026-12-28', time: '10:00', room: 'Room 000' }
+      ],
+      routine: [
+        { day: 'Sunday', time: '09:00', subject: 'Sample class', room: 'Room 000' }
+      ],
+      students: [
+        { name: 'Sample Student 01', studentId: 'CSE-03-001' },
+        { name: 'Sample Student 02', studentId: 'CSE-03-002' },
+        { name: 'Sample Student 03', studentId: 'CSE-03-003' }
+      ],
+      teachers: [
+        { name: 'Sample Teacher', subject: 'Sample subject', phone: '+880 1X00-000001', email: 'teacher@example.com' }
+      ],
+      cr: { name: 'Sample CR', studentId: 'CSE-03-000' },
+      accounts: [
+        { email: 'admin@example.com', role: 'admin' },
+        { email: 'cr@example.com', role: 'rep' }
+      ]
+    };
+
+    /* what each list looks like, and who may change it */
+    const SECTIONS = {
+      notices:  { fields: [['title', 'title'], ['body', 'message'], ['tag', 'tag', ['general', 'exam', 'urgent', 'announcement']], ['pinned', 'pinned', ['no', 'yes']], ['date', 'date']], main: 'title', meta: n => [n.tag, n.pinned === 'yes' ? 'pinned' : '', n.date].filter(Boolean).join(' · '), staff: true, title: 'notice' },
+      exams:    { fields: [['subject', 'subject'], ['date', 'date (yyyy-mm-dd)'], ['time', 'time'], ['room', 'room']], main: 'subject', meta: e => [e.date, e.time, e.room].filter(Boolean).join(' · '), staff: true, title: 'exam' },
+      routine:  { fields: [['day', 'day'], ['time', 'time'], ['subject', 'subject'], ['room', 'room']], main: 'subject', meta: s => [s.day, s.time, s.room].filter(Boolean).join(' · '), staff: true, title: 'class' },
+      students: { fields: [['name', 'name'], ['studentId', 'student ID']], main: 'name', meta: s => s.studentId, staff: false, title: 'student' },
+      teachers: { fields: [['name', 'name'], ['subject', 'subject'], ['phone', 'phone'], ['email', 'email']], main: 'name', meta: t => [t.subject, t.phone, t.email].filter(Boolean).join(' · '), staff: false, title: 'teacher' }
+    };
+
+    /* ===== state ===== */
+    let role = ROLE_PREVIEW;
+    let accessToken = null;
+    let tokenExpiry = 0;
+    let tokenClient = null;
+    let editing = null;   // { key, index }
+    const uploads = [];
+
+    /* ===== helpers ===== */
+    const $ = id => document.getElementById(id);
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+    function setStatus(id, msg, kind) {
+      const s = $(id);
+      s.textContent = msg;
+      s.className = 'status' + (kind ? ' ' + kind : '');
+    }
+    function canEdit(key) {
+      if (role === 'admin') return true;
+      if (role === 'cr') return SECTIONS[key] ? SECTIONS[key].staff : false;
+      return false;
+    }
+
+    /* ===== sign-in (connects to Supabase later) ===== */
+    function signIn() {
+      setStatus('signinStatus', 'sign-in is not connected yet. it turns on when Supabase is set up.', 'err');
+    }
+    function signOut() {
+      role = 'guest';
+      accessToken = null;
+      tokenExpiry = 0;
+      paintRole();
+    }
+
+    /* ===== rendering by role ===== */
+    function paintRole() {
+      const signedIn = role !== 'guest';
+      $('signinBox').classList.toggle('hidden', signedIn);
+      $('workspace').classList.toggle('hidden', !signedIn);
+      $('signOutBtn').classList.toggle('hidden', !signedIn);
+      const label = $('modeLabel');
+      label.textContent = role === 'admin' ? 'admin' : role === 'cr' ? 'class representative' : 'signed out';
+      label.classList.toggle('on', signedIn);
+      document.querySelectorAll('[data-role="admin"]').forEach(t => t.classList.toggle('hidden', role !== 'admin'));
+      if (signedIn) {
+        showTab('notices');
+      }
+      renderAll();
+    }
+    function showTab(name) {
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + name));
+    }
+
+    function renderList(key) {
+      const list = $('list-' + key);
+      if (!list) return;
+      const cfg = SECTIONS[key];
+      const can = canEdit(key);
+      list.innerHTML = '';
+      data[key].forEach((item, i) => {
+        const row = el('div', 'row');
+        const main = el('div');
+        main.appendChild(el('div', 'row-name', item[cfg.main] || '—'));
+        main.appendChild(el('div', 'row-meta', cfg.meta(item)));
+        row.appendChild(main);
+        if (can) {
+          const acts = el('div', 'row-acts');
+          const edit = el('button', 'tiny', 'edit'); edit.type = 'button';
+          edit.addEventListener('click', () => openEditor(key, i));
+          const del = el('button', 'tiny del', 'delete'); del.type = 'button';
+          del.addEventListener('click', () => removeItem(key, i));
+          acts.append(edit, del);
+          row.appendChild(acts);
+        }
+        list.appendChild(row);
+      });
+      if (!data[key].length) list.appendChild(el('div', 'empty', 'nothing here yet.'));
+      const add = $('add-' + key);
+      if (add) add.classList.toggle('hidden', !can);
+    }
+
+    function renderCR() {
+      $('crNow').textContent = data.cr.name ? data.cr.name + (data.cr.studentId ? '  ·  ' + data.cr.studentId : '') : 'not chosen yet';
+      const sel = $('crSel');
+      sel.innerHTML = '';
+      data.students.forEach((s, i) => {
+        const o = el('option', '', s.name + ' · ' + s.studentId);
+        o.value = i;
+        sel.appendChild(o);
+      });
+      sel.disabled = !data.students.length;
+      $('makeCr').disabled = !data.students.length;
+    }
+
+    function renderAccounts() {
+      const list = $('accList');
+      list.innerHTML = '';
+      data.accounts.forEach((a, i) => {
+        const row = el('div', 'row');
+        const main = el('div');
+        main.appendChild(el('div', 'row-name', a.email));
+        main.appendChild(el('div', 'row-meta', a.role === 'admin' ? 'admin' : a.role === 'rep' ? 'class representative' : 'no role'));
+        row.appendChild(main);
+        const acts = el('div', 'row-acts');
+        if (a.role === 'admin') {
+          acts.appendChild(el('span', 'row-meta', 'admin role is fixed'));
+        } else {
+          const sel = document.createElement('select');
+          [['none', 'no role'], ['rep', 'class representative']].forEach(([v, t]) => {
+            const o = el('option', '', t); o.value = v; if (a.role === v) o.selected = true; sel.appendChild(o);
+          });
+          sel.addEventListener('change', () => { data.accounts[i].role = sel.value; renderAccounts(); });
+          acts.appendChild(sel);
+          const del = el('button', 'tiny del', 'remove'); del.type = 'button';
+          del.addEventListener('click', () => { data.accounts.splice(i, 1); renderAccounts(); });
+          acts.appendChild(del);
+        }
+        row.appendChild(acts);
+        list.appendChild(row);
+      });
+      if (!data.accounts.length) list.appendChild(el('div', 'empty', 'no accounts yet.'));
+    }
+
+    function renderAll() {
+      ['notices', 'exams', 'routine', 'students', 'teachers'].forEach(renderList);
+      renderCR();
+      renderAccounts();
+      renderUploads();
+    }
+
+    /* ===== editor (notices, exams, routine, info) ===== */
+    function openEditor(key, index) {
+      if (!canEdit(key)) return;
+      const cfg = SECTIONS[key];
+      editing = { key, index };
+      const current = index === null ? {} : data[key][index];
+      $('dlgTitle').textContent = (index === null ? 'add ' : 'edit ') + cfg.title;
+      const fields = $('dlgFields');
+      fields.innerHTML = '';
+      cfg.fields.forEach(([k, label, options]) => {
+        const wrap = el('label', 'field');
+        wrap.appendChild(el('span', '', label));
+        let input;
+        if (options) {
+          input = document.createElement('select');
+          options.forEach(v => { const o = el('option', '', v); o.value = v; if (current[k] === v) o.selected = true; input.appendChild(o); });
+        } else if (k === 'body') {
+          input = document.createElement('textarea');
+          input.rows = 4;
+          input.value = current[k] || '';
+        } else {
+          input = document.createElement('input');
+          input.type = 'text';
+          input.value = current[k] || '';
+        }
+        input.name = k;
+        input.autocomplete = 'off';
+        if (k === cfg.main) input.required = true;
+        wrap.appendChild(input);
+        fields.appendChild(wrap);
+      });
+      $('dlg').showModal();
+    }
+
+    $('dlgForm').addEventListener('submit', e => {
+      if (e.submitter && e.submitter.value === 'cancel') { $('dlg').close(); return; }
+      e.preventDefault();
+      if (!editing) return;
+      const { key, index } = editing;
+      if (!canEdit(key)) return;
+      const values = {};
+      $('dlgFields').querySelectorAll('input, select, textarea').forEach(i => { values[i.name] = i.value.trim(); });
+      if (!values[SECTIONS[key].main]) return;
+      if (index === null) data[key].push(values); else data[key][index] = values;
+      editing = null;
+      $('dlg').close();
+      renderList(key);
+    });
+
+    function removeItem(key, index) {
+      if (!canEdit(key)) return;
+      const name = data[key][index][SECTIONS[key].main];
+      if (!confirm('remove ' + name + '?')) return;
+      data[key].splice(index, 1);
+      renderList(key);
+    }
+
+    /* ===== admin: class representative and accounts ===== */
+    $('makeCr').addEventListener('click', () => {
+      if (role !== 'admin') return;
+      const s = data.students[Number($('crSel').value)];
+      if (!s) return;
+      data.cr = { name: s.name, studentId: s.studentId };
+      renderCR();
+      setStatus('crStatus', s.name + ' is now the class representative.', 'ok');
+    });
+    $('addAcc').addEventListener('click', () => {
+      if (role !== 'admin') return;
+      const email = $('newAcc').value.trim();
+      if (!email || !email.includes('@')) return setStatus('crStatus', 'enter a valid email.', 'err');
+      if (data.accounts.some(a => a.email === email)) return setStatus('crStatus', 'that account already exists.', 'err');
+      data.accounts.push({ email, role: 'none' });
+      $('newAcc').value = '';
+      renderAccounts();
+    });
+
+    /* ===== documents: Google Drive upload ===== */
+    function googleReady() {
+      return !GOOGLE_CLIENT_ID.startsWith('YOUR_') && !!(window.google && google.accounts && google.accounts.oauth2);
+    }
+    function hasToken() { return !!accessToken && Date.now() < tokenExpiry; }
+
+    function connectDrive() {
+      if (GOOGLE_CLIENT_ID.startsWith('YOUR_')) return setStatus('uploadStatus', 'google sign-in is not set up yet. add the client id at the top of this file.', 'err');
+      if (!googleReady()) return setStatus('uploadStatus', 'google sign-in is still loading. try again in a moment.', 'err');
+      if (!tokenClient) {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: DRIVE_SCOPE,
+          callback: resp => {
+            if (resp.error) return setStatus('uploadStatus', 'google sign-in failed: ' + resp.error, 'err');
+            accessToken = resp.access_token;
+            tokenExpiry = Date.now() + (Number(resp.expires_in) || 3600) * 1000 - 60000;
+            $('driveWho').textContent = 'connected to google drive';
+            $('driveConnect').textContent = 'reconnect';
+            loadFolders();
+          }
+        });
+      }
+      tokenClient.requestAccessToken({ prompt: '' });
+    }
+
+    async function driveFetch(url, opts = {}) {
+      if (!hasToken()) throw new Error('connect google drive first');
+      const headers = Object.assign({}, opts.headers || {}, { Authorization: 'Bearer ' + accessToken });
+      return fetch(url, Object.assign({}, opts, { headers }));
+    }
+
+    async function loadFolders() {
+      setStatus('uploadStatus', 'loading folders', '');
+      try {
+        const params = new URLSearchParams({
+          q: `'${DRIVE_ROOT_ID}' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder'`,
+          fields: 'files(id,name)',
+          orderBy: 'name',
+          pageSize: '200'
+        });
+        const res = await driveFetch('https://www.googleapis.com/drive/v3/files?' + params);
+        const json = await res.json();
+        if (!res.ok) throw new Error((json.error && json.error.message) || 'HTTP ' + res.status);
+        const sel = $('folderSel');
+        sel.innerHTML = '';
+        const root = el('option', '', 'NEUROX (top level)'); root.value = DRIVE_ROOT_ID; sel.appendChild(root);
+        (json.files || []).forEach(f => { const o = el('option', '', f.name); o.value = f.id; sel.appendChild(o); });
+        sel.disabled = false;
+        $('fileIn').disabled = false;
+        $('uploadBtn').disabled = false;
+        setStatus('uploadStatus', 'pick a folder and a file, then upload.', 'ok');
+      } catch (err) {
+        setStatus('uploadStatus', 'could not load folders: ' + err.message, 'err');
+      }
+    }
+
+    /* resumable upload: works for files of any size */
+    async function uploadToDrive(file, folderId) {
+      const start = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=UTF-8',
+          'X-Upload-Content-Type': file.type || 'application/octet-stream',
+          'X-Upload-Content-Length': String(file.size)
+        },
+        body: JSON.stringify({ name: file.name, parents: [folderId] })
+      });
+      if (!start.ok) throw new Error('could not start the upload (' + start.status + ')');
+      const location = start.headers.get('Location');
+      if (!location) throw new Error('no upload address from Drive');
+      const put = await fetch(location, { method: 'PUT', body: file });
+      if (!put.ok) throw new Error('upload failed (' + put.status + ')');
+      return put.json();
+    }
+
+    $('uploadBtn').addEventListener('click', async () => {
+      const file = $('fileIn').files[0];
+      if (!file) return setStatus('uploadStatus', 'choose a file first.', 'err');
+      if (!hasToken()) return setStatus('uploadStatus', 'your google sign-in has expired. connect again.', 'err');
+      $('uploadBtn').disabled = true;
+      setStatus('uploadStatus', 'uploading ' + file.name + '…', '');
+      try {
+        const done = await uploadToDrive(file, $('folderSel').value);
+        uploads.unshift({ name: done.name || file.name, folder: $('folderSel').selectedOptions[0].textContent, when: new Date() });
+        setStatus('uploadStatus', file.name + ' uploaded. it will show on Documents within two minutes.', 'ok');
+        $('fileIn').value = '';
+        renderUploads();
+      } catch (err) {
+        setStatus('uploadStatus', 'upload failed: ' + err.message, 'err');
+      } finally {
+        $('uploadBtn').disabled = false;
+      }
+    });
+
+    function renderUploads() {
+      const log = $('uploadLog');
+      log.innerHTML = '';
+      uploads.forEach(u => {
+        const row = el('div', 'row');
+        const main = el('div');
+        main.appendChild(el('div', 'row-name', u.name));
+        main.appendChild(el('div', 'row-meta', u.folder + ' · ' + u.when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
+        row.appendChild(main);
+        log.appendChild(row);
+      });
+    }
+
+    /* ===== wiring ===== */
+    document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+    ['notices', 'exams', 'routine', 'students', 'teachers'].forEach(key => {
+      const add = $('add-' + key);
+      if (add) add.addEventListener('click', () => openEditor(key, null));
+    });
+    $('signInBtn').addEventListener('click', signIn);
+    $('signOutBtn').addEventListener('click', signOut);
+    $('driveConnect').addEventListener('click', connectDrive);
+
+    /* windows: maximise toggles full width; minimise un-maximises first, otherwise goes home; close goes home */
+    document.querySelectorAll('.wbtns .max').forEach(b => {
+      b.addEventListener('click', () => b.closest('[data-win]').classList.toggle('maxed'));
+    });
+    document.querySelectorAll('.wbtns .min').forEach(b => {
+      b.addEventListener('click', () => {
+        const win = b.closest('[data-win]');
+        if (win.classList.contains('maxed')) win.classList.remove('maxed');
+        else window.location.href = 'homepage.html';
+      });
+    });
+    document.querySelectorAll('.wbtns .close').forEach(b => {
+      b.addEventListener('click', () => { window.location.href = 'homepage.html'; });
+    });
+
+    const startBtn = $('startBtn');
+    const startMenu = $('startMenu');
+    startBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      const open = startMenu.classList.toggle('hidden') === false;
+      startBtn.setAttribute('aria-expanded', open);
+    });
+    document.addEventListener('click', e => {
+      if (!startMenu.contains(e.target) && e.target !== startBtn) {
+        startMenu.classList.add('hidden');
+        startBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    paintRole();
+  </script>
+</body>
+</html>

@@ -199,3 +199,49 @@ select cron.schedule('neurox-alerts-minute', '* * * * *', $$
     body := '{"type":"tick"}'::jsonb
   );
 $$);
+
+-- ===== info page: students, teachers and class rep (only admin/root can change) =====
+create table if not exists public.students (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  student_id text not null unique,
+  created_at timestamptz default now()
+);
+create table if not exists public.teachers (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  subject text,
+  phone text,
+  email text,
+  created_at timestamptz default now()
+);
+create table if not exists public.class_rep (
+  id int primary key default 1 check (id = 1),
+  name text,
+  student_id text,
+  phone text,
+  email text,
+  updated_at timestamptz default now()
+);
+
+alter table public.students enable row level security;
+alter table public.teachers enable row level security;
+alter table public.class_rep enable row level security;
+
+drop policy if exists "info read students" on public.students;
+create policy "info read students" on public.students for select using (true);
+drop policy if exists "admin writes students" on public.students;
+create policy "admin writes students" on public.students for all
+  using (public.my_role() in ('admin', 'root')) with check (public.my_role() in ('admin', 'root'));
+
+drop policy if exists "info read teachers" on public.teachers;
+create policy "info read teachers" on public.teachers for select using (true);
+drop policy if exists "admin writes teachers" on public.teachers;
+create policy "admin writes teachers" on public.teachers for all
+  using (public.my_role() in ('admin', 'root')) with check (public.my_role() in ('admin', 'root'));
+
+drop policy if exists "info read class rep" on public.class_rep;
+create policy "info read class rep" on public.class_rep for select using (true);
+drop policy if exists "admin writes class rep" on public.class_rep;
+create policy "admin writes class rep" on public.class_rep for all
+  using (public.my_role() in ('admin', 'root')) with check (public.my_role() in ('admin', 'root'));
