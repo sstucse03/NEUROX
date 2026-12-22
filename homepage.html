@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>neurox · cse-03</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#b44dff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="NEUROX">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Cinzel:wght@600;800&family=Share+Tech+Mono&display=swap">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -367,6 +373,14 @@
     .live-bell.on .live-dot { background: var(--bg); box-shadow: 0 0 6px var(--bg); }
     .live-badge { min-width: 18px; padding: 0 5px; background: var(--crimson); color: var(--ink); border-radius: 9px; text-align: center; font-size: 10px; line-height: 16px; }
     .live-badge.hidden { display: none; }
+    .install-card { position: fixed; left: 12px; right: 12px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 62; max-width: 360px; margin-left: auto; padding: 14px 16px 12px; background: linear-gradient(180deg, var(--win-2), var(--win)); border: 1px solid var(--neon-hi); box-shadow: 0 0 26px rgba(180, 77, 255, .35); font-family: 'Share Tech Mono', monospace; color: var(--ink); animation: rise .3s var(--ease) both; }
+    .install-card h3 { font-family: 'Cinzel', Georgia, serif; font-weight: 800; font-size: 14px; letter-spacing: .12em; color: var(--neon-hi); margin-bottom: 8px; }
+    .install-card p { font-size: 12px; line-height: 1.6; letter-spacing: .04em; color: var(--ink-dim); white-space: pre-line; }
+    .install-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+    .install-actions button { padding: 7px 12px; border: 1px solid var(--edge); font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }
+    .install-actions button:hover { color: var(--neon-hi); border-color: var(--neon-hi); }
+    .install-actions .primary { background: linear-gradient(90deg, var(--neon), var(--cosmic)); border-color: transparent; color: var(--bg); }
+    .install-card.hidden, .install-actions .hidden { display: none !important; }
     .live-toast { position: fixed; right: 16px; bottom: 72px; z-index: 60; max-width: min(360px, calc(100vw - 32px)); padding: 12px 14px; background: linear-gradient(180deg, var(--win-2), var(--win)); border: 1px solid var(--neon-hi); box-shadow: 0 0 24px rgba(180, 77, 255, .35); font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .06em; line-height: 1.5; color: var(--ink); cursor: pointer; animation: drop .3s var(--ease) both; }
     .live-toast.hidden { display: none; }
     .live-toast::before { content: "live"; display: block; margin-bottom: 4px; color: var(--neon-hi); font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; }
@@ -499,12 +513,21 @@
     <button class="tb-task on" data-target="about">about.txt</button>
     <div class="tb-right">
       <button class="live-bell" id="liveBell" type="button" aria-pressed="false" title="alerts off"><span class="live-dot"></span>alerts<span class="live-badge hidden" id="liveBadge">0</span></button>
+      <button class="live-cfg" id="installBtn" type="button" aria-label="add to home screen" title="add to home screen" style="display:none">⤓</button>
       <button class="live-cfg" id="liveCfg" type="button" aria-label="alert types" title="choose alert types">⚙</button>
       <span class="who" id="taskWho">guest</span>
       <button class="help-btn" id="helpBtn" aria-label="Show shell help" title="shell help">?</button>
     </div>
   </footer>
 
+  <div class="install-card hidden" id="installCard" role="dialog" aria-labelledby="installTitle">
+    <h3 id="installTitle">add neurox as an app?</h3>
+    <p id="installText"></p>
+    <div class="install-actions">
+      <button type="button" id="installLater">not now</button>
+      <button type="button" class="primary" id="installYes">yes, add</button>
+    </div>
+  </div>
   <div class="live-panel hidden" id="livePanel" role="group" aria-label="alert types"></div>
   <div class="live-toast hidden" id="liveToast" role="status" aria-live="polite"></div>
   <script>
@@ -1049,7 +1072,97 @@
       if (sub) await sb.from('push_subscriptions').update({ alert_types: { ...alertOn, enabled: liveOn } }).eq('endpoint', sub.endpoint);
     }
 
+    /* ===== add to home screen: phones only; PC browsers need nothing ===== */
+    const installCard = document.getElementById('installCard');
+    const installTitle = document.getElementById('installTitle');
+    const installText = document.getElementById('installText');
+    const installYes = document.getElementById('installYes');
+    const installLater = document.getElementById('installLater');
+    const UA = navigator.userAgent;
+    const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isIOSOtherBrowser = /CriOS|FxiOS|EdgiOS|OPiOS/.test(UA);   // only Safari can add to home screen
+    const isAndroid = /Android/.test(UA);
+    const INSTALL_KEY = 'neurox_install';
+    let installPrompt = null;   // Android/Chrome install prompt, captured when the browser offers it
+    let installMode = 'ask';
+
+    const INSTALL_COPY = {
+      'ask':       { title: 'add neurox as an app?', text: 'install it to your home screen. alerts then arrive even when the site is closed.', yes: 'yes, add' },
+      'ask-ios':   { title: 'add neurox as an app?', text: 'iPhone alerts only arrive once NEUROX is on your home screen.\nSafari cannot add it for you, so here is how.', yes: 'show me' },
+      'android-menu': { title: 'add to home screen', text: 'open the browser menu (⋮) and tap Install app or Add to Home screen.', yes: 'got it' },
+      'steps':     { title: 'add to home screen', text: '1. tap the Share button (square with arrow) at the bottom of Safari.\n2. scroll down and tap Add to Home Screen.\n3. open NEUROX from your home screen and turn alerts on there.', yes: 'got it' },
+      'other-ios': { title: 'open in safari', text: 'only Safari can add NEUROX to your home screen, and iPhone alerts need it there. open this page in Safari first.', yes: 'got it' }
+    };
+    function installSnoozed() {
+      try {
+        const v = JSON.parse(localStorage.getItem(INSTALL_KEY) || 'null');
+        return !!v && v.state === 'later' && Date.now() - v.at < 7 * 86400000;   // ask again after a week
+      } catch (e) { return false; }
+    }
+    function rememberInstall(state) {
+      try { localStorage.setItem(INSTALL_KEY, JSON.stringify({ state, at: Date.now() })); } catch (e) { /* private mode: asks again next visit */ }
+      syncInstallBtn();
+    }
+    function paintInstall() {
+      const c = INSTALL_COPY[installMode];
+      installTitle.textContent = c.title;
+      installText.textContent = c.text;
+      installYes.textContent = c.yes;
+      installLater.classList.toggle('hidden', installMode === 'steps' || installMode === 'other-ios' || installMode === 'android-menu');
+    }
+    function hideInstall() { installCard.classList.add('hidden'); }
+    function maybeShowInstall(force = false) {
+      if (isStandalone) return;                       // already on the home screen
+      if (!force && installSnoozed()) return;
+      if (isIOS) installMode = isIOSOtherBrowser ? 'other-ios' : 'ask-ios';
+      else if (isAndroid && installPrompt) installMode = 'ask';
+      else if (isAndroid && force) installMode = 'android-menu';   // replay button, before the browser has offered its prompt
+      else return;                                    // PC and anything else: nothing to add
+      paintInstall();
+      installCard.classList.remove('hidden');
+    }
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      installPrompt = e;
+      syncInstallBtn();
+      maybeShowInstall();
+    });
+    window.addEventListener('appinstalled', () => { installPrompt = null; rememberInstall('done'); hideInstall(); });
+    installYes.addEventListener('click', async () => {
+      if (installMode === 'ask' && installPrompt) {
+        installPrompt.prompt();
+        const choice = await installPrompt.userChoice;
+        installPrompt = null;
+        rememberInstall(choice.outcome === 'accepted' ? 'done' : 'later');
+        hideInstall();
+      } else if (installMode === 'android-menu') {
+        hideInstall();   // nothing to record: the browser menu does the install
+      } else if (installMode === 'ask-ios') {
+        installMode = 'steps';
+        paintInstall();
+      } else {
+        rememberInstall('done');
+        hideInstall();
+      }
+    });
+    installLater.addEventListener('click', () => { rememberInstall('later'); hideInstall(); });
+
+    /* replay button next to the gear: only on phones, hidden once installed or accepted */
+    const installBtn = document.getElementById('installBtn');
+    function syncInstallBtn() {
+      let done = false;
+      try { done = JSON.parse(localStorage.getItem(INSTALL_KEY) || 'null')?.state === 'done'; } catch (e) { done = false; }
+      const show = !isStandalone && !done && (isIOS || isAndroid);   // PC: never shown
+      installBtn.style.display = show ? '' : 'none';
+    }
+    installBtn.addEventListener('click', () => maybeShowInstall(true));
+    syncInstallBtn();
+    setTimeout(() => { if (isIOS) maybeShowInstall(false); }, 3000);
+
     liveBell.addEventListener('click', toggleLive);
+    // iPhone: alerts only work from the home screen app, so say so when the bell is tapped in Safari
+    liveBell.addEventListener('click', () => { if (isIOS) maybeShowInstall(true); });
     liveCfg.addEventListener('click', () => livePanel.classList.toggle('hidden'));
     document.addEventListener('click', e => {
       if (!livePanel.contains(e.target) && e.target !== liveCfg) livePanel.classList.add('hidden');

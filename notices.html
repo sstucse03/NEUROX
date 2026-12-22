@@ -456,8 +456,8 @@
                 <option value="announcement">announcement</option>
               </select>
             </label>
-            <label class="field">attachment
-              <input id="fileIn" type="file" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf">
+            <label class="field">google drive link (optional)
+              <input id="driveIn" type="url" placeholder="paste the drive share link">
             </label>
           </div>
           <label class="field check"><input id="pinIn" type="checkbox"> pin to top</label>
@@ -573,7 +573,7 @@
     const titleIn = $('titleIn');
     const bodyIn = $('bodyIn');
     const tagIn = $('tagIn');
-    const fileIn = $('fileIn');
+    const driveIn = $('driveIn');
     const pinIn = $('pinIn');
     const currentFile = $('currentFile');
     const saveBtn = $('saveBtn');
@@ -646,7 +646,7 @@
       top.appendChild(el('span', 'nc-date', fmtDate(n.created_at)));
       top.appendChild(el('span', 'pill', n.tag || 'general'));
       if (n.pinned) top.appendChild(el('span', 'pill pin', 'pinned'));
-      if (n.file_url) top.appendChild(el('span', 'pill file', n.file_type === 'pdf' ? 'pdf' : 'image'));
+      if (n.file_url) top.appendChild(el('span', 'pill file', n.file_type === 'drive' ? 'drive' : n.file_type === 'pdf' ? 'pdf' : 'image'));
       card.appendChild(top);
       card.appendChild(el('h2', 'nc-title', n.title));
       if (n.body) card.appendChild(el('p', 'nc-body', n.body));
@@ -690,7 +690,7 @@
 
       if (n.file_url) {
         const wrap = el('div', 'r-preview');
-        if (n.file_type === 'pdf') {
+        if (n.file_type === 'pdf' || n.file_type === 'drive') {
           wrap.appendChild(el('p', 'r-note', 'if the preview stays blank (some iPhone browsers do this), use open in tab.'));
           const frame = document.createElement('iframe');
           frame.className = 'preview-frame';
@@ -710,7 +710,7 @@
       const acts = el('div', 'r-actions');
       if (n.file_url) {
         const open = el('a', 'btn', 'open in tab');
-        open.href = n.file_url;
+        open.href = n.file_type === 'drive' ? 'https://drive.google.com/file/d/' + n.file_path + '/view' : n.file_url;
         open.target = '_blank';
         open.rel = 'noopener';
         acts.appendChild(open);
@@ -726,6 +726,12 @@
     }
 
     $('readerBack').addEventListener('click', closeReader);
+
+    /* google drive share link -> file id */
+    function driveFileId(link) {
+      const m = link.match(/\/d\/([A-Za-z0-9_-]+)/) || link.match(/[?&]id=([A-Za-z0-9_-]+)/);
+      return m ? m[1] : null;
+    }
 
     /* ===== data ===== */
     async function loadNotices(opts = {}) {
@@ -758,28 +764,12 @@
       const title = titleIn.value.trim();
       if (!title) { setStatus('a title is needed', 'err'); return; }
 
-      const file = fileIn.files[0] || null;
       let fileRow = {};
-      if (file) {
-        const kind = kindOf(file);
-        if (!kind) { setStatus('only png, jpg, jpeg or pdf files are allowed', 'err'); return; }
-        if (file.size > MAX_MB * 1024 * 1024) { setStatus('file is larger than ' + MAX_MB + ' MB', 'err'); return; }
-
-        setStatus('uploading…');
-        saveBtn.disabled = true;
-        const path = Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-        const up = await sb.storage.from(BUCKET).upload(path, file, {
-          contentType: file.type || (kind === 'pdf' ? 'application/pdf' : 'image/png'),
-          upsert: false
-        });
-        if (up.error) { saveBtn.disabled = false; setStatus('upload failed: ' + up.error.message, 'err'); return; }
-
-        fileRow = {
-          file_path: path,
-          file_url: sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl,
-          file_name: file.name,
-          file_type: kind
-        };
+      const link = driveIn.value.trim();
+      if (link) {
+        const id = driveFileId(link);
+        if (!id) { setStatus('that does not look like a google drive share link', 'err'); return; }
+        fileRow = { file_path: id, file_url: 'https://drive.google.com/file/d/' + id + '/preview', file_name: 'Google Drive file', file_type: 'drive' };
       }
 
       setStatus('saving…');
@@ -794,7 +784,7 @@
       if (error) { setStatus('save failed: ' + error.message, 'err'); return; }
 
       // a replaced attachment is removed from storage so it doesn't pile up
-      if (fileRow.file_path && old && old.file_path) {
+      if (fileRow.file_path && old && old.file_path && old.file_type !== 'drive') {
         await sb.storage.from(BUCKET).remove([old.file_path]);
       }
       setStatus('saved', 'ok');
@@ -807,7 +797,7 @@
       if (!confirm('delete "' + n.title + '"?')) return;
       const { error } = await sb.from('notices').delete().eq('id', n.id);
       if (error) { setStatus('delete failed: ' + error.message, 'err'); return; }
-      if (n.file_path) await sb.storage.from(BUCKET).remove([n.file_path]);
+      if (n.file_path && n.file_type !== 'drive') await sb.storage.from(BUCKET).remove([n.file_path]);
       selectedId = null;
       closeReader();
       setStatus('deleted', 'ok');
@@ -827,9 +817,9 @@
         pinIn.checked = !!n.pinned;
         currentFile.textContent = n.file_url
           ? 'current file: ' + n.file_name + ' · keeps this unless you choose a new one'
-          : 'no file attached · optional: png, jpg, jpeg or pdf, up to ' + MAX_MB + ' MB';
+          : 'no file attached · optional: paste a google drive share link';
       } else {
-        currentFile.textContent = 'optional: png, jpg, jpeg or pdf, up to ' + MAX_MB + ' MB';
+        currentFile.textContent = 'optional: paste a google drive share link';
       }
       formWrap.classList.remove('hidden');
       formWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });

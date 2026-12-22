@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>documents · neurox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Cinzel:wght@600;800&family=Share+Tech+Mono&display=swap">
+  <style>
+    :root {
+      --bg: #0c050b;
+      --win: #160a14;
+      --win-2: #21111e;
+      --bar: #2b1526;
+      --neon: #ff6fae;        /* neon sakura */
+      --neon-hi: #ffc2dc;     /* pale sakura highlight */
+      --plum: #8a2c6e;        /* deep plum for gradients */
+      --ice: #ffb3d1;         /* links and accents */
+      --crimson: #e11d48;     /* errors only */
+      --pink-hot: #ff4f9a;
+      --lilac: #e7b6ff;
+      --ink: #fff1f7;
+      --ink-dim: #c9a3b8;
+      --edge: rgba(255, 111, 174, .42);
+      --edge-soft: rgba(255, 111, 174, .16);
+      --k-dir: #ffb3d1;       /* folders */
+      --k-pdf: #ff4f9a;       /* pdf */
+      --k-img: #e7b6ff;       /* images */
+      --k-doc: #ffd6ea;       /* google docs, sheets, slides */
+      --k-file: #c9a3b8;      /* everything else */
+      --ease: cubic-bezier(.2, .7, .2, 1);
+      color-scheme: dark;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: 'Barlow', system-ui, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 60% 45% at 88% -6%, rgba(255, 111, 174, .16), transparent 70%),
+        radial-gradient(ellipse 55% 50% at -4% 18%, rgba(138, 44, 110, .30), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 95% 100%, rgba(255, 79, 154, .10), transparent 70%);
+      overflow-x: hidden;
+    }
+    /* slow drifting nebula behind everything */
+    body::before {
+      content: ''; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(circle at 30% 40%, rgba(255, 111, 174, .09), transparent 40%),
+        radial-gradient(circle at 70% 60%, rgba(138, 44, 110, .16), transparent 45%);
+      animation: drift 40s ease-in-out infinite alternate;
+    }
+    @keyframes drift {
+      from { transform: translate3d(-3%, -2%, 0) rotate(0deg); }
+      to   { transform: translate3d(3%, 2%, 0) rotate(4deg); }
+    }
+    /* falling sakura petals (desktop only, created by script) */
+    .petals { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+    .petals span {
+      position: absolute; top: -12px; width: 8px; height: 6px;
+      border-radius: 80% 0 80% 0; background: var(--k-dir);
+      animation: fall linear infinite;
+    }
+    @keyframes fall {
+      0%   { transform: translate3d(0, -12px, 0) rotate(0deg); }
+      50%  { transform: translate3d(30px, 50vh, 0) rotate(180deg); }
+      100% { transform: translate3d(-20px, 110vh, 0) rotate(360deg); }
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    @keyframes sway { 50% { transform: rotate(8deg); } }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(24px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @keyframes pulse {
+      0%   { box-shadow: 0 0 0 rgba(255, 111, 174, 0); }
+      40%  { box-shadow: 0 0 30px rgba(255, 111, 174, .6); }
+      100% { box-shadow: 0 0 18px rgba(255, 111, 174, .18); }
+    }
+
+    a { color: var(--ice); }
+    :focus-visible { outline: 2px solid var(--ice); outline-offset: 3px; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    .hidden { display: none !important; }
+    .spacer { flex: 1; }
+
+    /* ---------- window ---------- */
+    .desktop { position: relative; z-index: 2; min-height: 100vh; padding: 56px 16px 96px; display: flex; justify-content: center; align-items: flex-start; }
+    .window {
+      position: relative;
+      width: min(1100px, 100%);
+      min-width: 320px;
+      min-height: 360px;
+      max-width: 100%;
+      resize: both;
+      overflow: auto;
+      background: linear-gradient(180deg, var(--win-2), var(--win) 60%);
+      border: 1px solid var(--edge);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, .5), 0 0 26px rgba(255, 111, 174, .10);
+    }
+    /* maximised: fills the screen above the taskbar; minimise brings it back to a resizable window */
+    .window.maxed {
+      position: fixed; top: 0; left: 0; right: 0;
+      bottom: calc(56px + env(safe-area-inset-bottom));
+      width: auto; height: auto; max-width: none; min-width: 0; min-height: 0;
+      margin: 0; resize: none; overflow-y: auto; border: 0; z-index: 20;
+    }
+    .titlebar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px 8px 12px;
+      background: linear-gradient(90deg, var(--bar), rgba(43, 21, 38, .4));
+      border-bottom: 1px solid var(--edge-soft);
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em;
+      color: var(--ink-dim); user-select: none;
+    }
+    .titlebar .title { color: var(--neon-hi); }
+    .wbtns { display: inline-flex; gap: 6px; }
+    .wbtns button { width: 18px; height: 16px; border: 1px solid var(--edge); font-size: 10px; line-height: 14px; color: var(--ink-dim); transition: background .2s, color .2s; }
+    .wbtns button:hover { background: rgba(255, 111, 174, .2); color: var(--ink); }
+    .wbtns .close:hover { background: var(--crimson); border-color: var(--crimson); color: var(--ink); }
+
+    /* ---------- header and tools ---------- */
+    .page-head { padding: 24px 24px 8px; }
+    .kicker { font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .24em; color: var(--ice); }
+    .page-title { font-family: 'Cinzel', Georgia, serif; font-weight: 800; font-size: 46px; line-height: 1; letter-spacing: .06em; margin-top: 10px; background: linear-gradient(100deg, var(--neon-hi), var(--neon) 50%, var(--plum)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .page-sub { margin-top: 10px; font-size: 14.5px; line-height: 1.55; color: var(--ink-dim); }
+    .tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 16px 24px; border-bottom: 1px solid var(--edge-soft); }
+
+    /* breadcrumb as a terminal-style path bar */
+    .crumbs {
+      flex: 1 1 260px; min-width: 0;
+      display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+      padding: 6px 10px;
+      background: rgba(8, 4, 8, .7); border: 1px solid var(--edge-soft);
+      font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .06em;
+    }
+    .crumbs::before { content: '$ cd'; color: var(--neon); margin-right: 6px; }
+    .crumb { color: var(--ice); padding: 4px 6px; border: 1px solid transparent; transition: border-color .2s, color .2s; }
+    .crumb:hover { border-color: var(--ice); }
+    .crumb.current { color: var(--neon-hi); cursor: default; }
+    .crumb.current:hover { border-color: transparent; }
+    .crumb.current::after { content: '_'; color: var(--neon); margin-left: 2px; animation: blink 1s steps(1) infinite; }
+    .sep { color: var(--ink-dim); }
+
+    .search {
+      font: 14px 'Barlow', system-ui, sans-serif; color: var(--ink);
+      background: rgba(8, 4, 8, .85); border: 1px solid var(--edge-soft);
+      padding: 8px 10px; min-width: 180px; outline: none;
+    }
+    .search:focus { border-color: var(--neon-hi); box-shadow: 0 0 14px rgba(255, 111, 174, .25); }
+    .btn {
+      font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase;
+      padding: 7px 14px; border: 1px solid var(--edge); border-radius: 999px; color: var(--ink-dim);
+      transition: color .2s, border-color .2s, box-shadow .25s; text-decoration: none; display: inline-block;
+    }
+    .btn:hover { color: var(--neon-hi); border-color: var(--neon-hi); box-shadow: 0 0 14px rgba(255, 111, 174, .35); }
+    .count { font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .12em; color: var(--ice); }
+    .status-line { min-height: 30px; padding: 8px 24px; font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .06em; color: var(--ink-dim); }
+    .status-line.err { color: var(--crimson); }
+    .status-line.scan { color: var(--neon-hi); }
+    .status-line.scan::after { content: ' ▮'; color: var(--neon); animation: blink 1s steps(1) infinite; }
+
+    /* ---------- board: folder list on the left, preview on the right ---------- */
+    .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); border-top: 1px solid var(--edge-soft); }
+    .board-list { display: grid; gap: 8px; align-content: start; padding: 16px 16px 22px 22px; border-right: 1px solid var(--edge-soft); max-height: 74vh; overflow-y: auto; }
+    .board-list.slide-in { animation: slideIn .35s var(--ease); }
+    .empty { padding: 40px 0; text-align: center; font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em; color: var(--ink-dim); }
+    .empty::before, .reader-empty::before { content: '✿'; display: block; margin-bottom: 8px; font-size: 22px; color: var(--k-dir); animation: sway 4s ease-in-out infinite; transform-origin: 50% 80%; }
+
+    /* cards: colour edge per file type */
+    .item {
+      position: relative;
+      display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center;
+      padding: 12px 14px; cursor: pointer;
+      background: linear-gradient(160deg, rgba(255, 111, 174, .07), rgba(12, 5, 11, .6));
+      border: 1px solid var(--edge-soft);
+      border-left: 3px solid var(--kc, var(--edge-soft));
+      transition: border-color .25s, box-shadow .25s, transform .25s var(--ease), background .25s;
+    }
+    .item.k-dir { --kc: var(--k-dir); background: linear-gradient(160deg, rgba(255, 179, 209, .12), rgba(12, 5, 11, .6)); }
+    .item.k-pdf { --kc: var(--k-pdf); }
+    .item.k-img { --kc: var(--k-img); }
+    .item.k-doc { --kc: var(--k-doc); }
+    .item.k-file { --kc: var(--k-file); }
+    /* folders look like tabs: a small notch on top */
+    .item.k-dir::before {
+      content: ''; position: absolute; left: -3px; top: -5px; width: 38%; height: 5px;
+      background: var(--k-dir); border-radius: 3px 3px 0 0;
+    }
+    .item:hover { border-color: var(--edge); transform: translateX(3px); }
+    .item.k-dir:hover { transform: translate(3px, -1px); box-shadow: 0 0 18px rgba(255, 179, 209, .25), inset 0 0 24px rgba(255, 179, 209, .05); }
+    .item.active { border-color: var(--neon-hi); box-shadow: 0 0 22px rgba(255, 111, 174, .3); }
+    .item:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+
+    .tag { min-width: 44px; padding: 3px 6px; border: 1px solid currentColor; text-align: center; font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--kc, var(--neon-hi)); }
+    .tag.dir { color: var(--k-dir); }
+    .tag.pdf { color: var(--k-pdf); }
+    .tag.img { color: var(--k-img); }
+    .tag.doc { color: var(--k-doc); }
+    .tag.file { color: var(--k-file); }
+    .item-name { font-size: 15.5px; font-weight: 600; color: var(--ink); word-break: break-word; }
+    .item-meta { margin-top: 3px; font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: .06em; color: var(--ink-dim); }
+    .new-badge {
+      display: inline-block; margin-left: 8px; padding: 1px 6px; vertical-align: middle;
+      font-family: 'Share Tech Mono', monospace; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase;
+      background: var(--neon); color: var(--bg); box-shadow: 0 0 10px rgba(255, 111, 174, .5);
+    }
+    .chev { font-size: 20px; color: var(--ice); }
+
+    /* ---------- preview pane ---------- */
+    .reader { min-width: 0; max-height: 74vh; overflow-y: auto; padding: 18px 22px 26px; background: rgba(8, 4, 8, .45); }
+    .reader-back { display: none; margin-bottom: 14px; }
+    .reader-empty { padding-top: 80px; text-align: center; font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .14em; color: var(--ink-dim); }
+    .r-title { font-size: 22px; font-weight: 600; line-height: 1.2; color: var(--ink); word-break: break-word; padding-bottom: 8px; border-bottom: 1px solid var(--edge-soft); }
+    .r-meta { margin-top: 8px; font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .06em; color: var(--ink-dim); }
+    .preview {
+      display: block; width: 100%; height: 62vh; min-height: 380px; margin-top: 16px;
+      border: 1px solid var(--edge); background: #fff;
+      box-shadow: 0 0 18px rgba(255, 111, 174, .18);
+    }
+    .reader.open .preview { animation: pulse 1s ease-out 1; }
+    .r-note { margin-top: 10px; font-family: 'Share Tech Mono', monospace; font-size: 10.5px; letter-spacing: .06em; color: var(--ink-dim); }
+    .r-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+    /* ---------- start menu and taskbar ---------- */
+    .start-menu {
+      position: fixed; left: 8px; bottom: 58px; z-index: 35;
+      width: min(290px, calc(100vw - 16px));
+      background: linear-gradient(180deg, var(--win-2), var(--win));
+      border: 1px solid var(--edge); box-shadow: 0 18px 40px rgba(0, 0, 0, .6);
+      padding: 8px 0;
+    }
+    .start-menu .head { padding: 8px 14px 10px; border-bottom: 1px solid var(--edge-soft); font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .16em; color: var(--neon-hi); }
+    .start-menu a { display: flex; align-items: center; gap: 12px; padding: 9px 14px; text-decoration: none; color: var(--ink); font-size: 14px; }
+    .start-menu a:hover { background: rgba(255, 111, 174, .12); color: var(--neon-hi); }
+    .start-menu .dot { width: 8px; height: 8px; background: var(--neon); box-shadow: 0 0 8px var(--neon); flex: none; }
+    .taskbar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+      height: calc(56px + env(safe-area-inset-bottom));
+      padding: 0 10px env(safe-area-inset-bottom);
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(12, 5, 11, .92); border-top: 1px solid var(--edge);
+      font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .1em; overflow-x: auto;
+    }
+    .start-btn { flex: none; padding: 7px 16px; background: linear-gradient(90deg, var(--neon), var(--plum)); color: var(--bg); letter-spacing: .18em; }
+    .tb-link { flex: none; padding: 6px 10px; text-decoration: none; color: var(--ink-dim); border: 1px solid transparent; }
+    .tb-link:hover { color: var(--neon-hi); border-color: var(--edge-soft); }
+    .tb-link.on { color: var(--bg); background: var(--neon-hi); border-color: var(--neon-hi); }
+
+    /* ---------- phones: the preview opens full screen with a back button ---------- */
+    @media (max-width: 899px) {
+      .window { resize: none; }
+      .desktop { padding: 52px 12px calc(96px + env(safe-area-inset-bottom)); }
+      .board { grid-template-columns: 1fr; }
+      .board-list { border-right: 0; max-height: none; padding: 14px 14px 22px; }
+      .reader {
+        position: fixed; inset: 0 0 calc(56px + env(safe-area-inset-bottom)) 0; z-index: 50;
+        max-height: none; padding: 16px 16px 24px;
+        background: linear-gradient(180deg, var(--win-2), var(--win) 60%);
+        transform: translateX(100%); visibility: hidden;
+        transition: transform .35s var(--ease), visibility .35s;
+      }
+      .reader.open { transform: none; visibility: visible; }
+      .reader-back { display: inline-block; }
+      .preview { height: 70vh; min-height: 0; }
+      .tb-link { padding: 10px 12px; }
+      .start-btn { padding: 10px 18px; }
+      .start-menu { bottom: calc(64px + env(safe-area-inset-bottom)); }
+      .search { min-width: 0; width: 100%; font-size: 16px; }   /* 16px stops iPhones zooming in on focus */
+      .petals { display: none; }
+      body::before { animation: none; }
+    }
+    @media (max-width: 620px) {
+      .page-title { font-size: 36px; }
+      .page-head { padding: 18px 16px 6px; }
+      .tools, .status-line { padding-left: 16px; padding-right: 16px; }
+      .board-list { padding-left: 12px; padding-right: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .petals, body::before, .crumb.current::after, .status-line.scan::after, .empty::before, .reader-empty::before { display: none; animation: none; }
+      .board-list.slide-in { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="desktop">
+    <section class="window" data-win="documents" aria-label="Documents">
+      <div class="titlebar">
+        <span class="title">documents.dir</span>
+        <span class="spacer"></span>
+        <span class="wbtns"><button class="min" aria-label="Minimise" type="button">–</button><button class="max" aria-label="Maximise" type="button">□</button><button class="close" aria-label="Close" type="button">×</button></span>
+      </div>
+
+      <header class="page-head">
+        <p class="kicker">// cse-03 · documents</p>
+        <h1 class="page-title">DOCUMENTS</h1>
+        <p class="page-sub">Course works, lecture notes and routines. Open a folder, tap a file to preview it, or download it. New folders and files appear here automatically.</p>
+      </header>
+
+      <div class="tools">
+        <nav class="crumbs" id="crumbs" aria-label="folder path"></nav>
+        <input class="search" id="searchIn" type="search" placeholder="search this folder" aria-label="search this folder">
+        <span class="count" id="countLabel">0 items</span>
+      </div>
+
+      <div class="status-line" id="statusLine" role="status" aria-live="polite"></div>
+
+      <div class="board">
+        <div class="board-list" id="itemList" role="list"></div>
+        <aside class="reader" id="reader" aria-live="polite">
+          <button class="btn reader-back" id="readerBack" type="button">← back to files</button>
+          <div id="readerBody"></div>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <!-- start menu -->
+  <div class="start-menu hidden" id="startMenu" role="menu">
+    <div class="head">NEUROX // CSE-03</div>
+    <a href="homepage.html" role="menuitem"><span class="dot"></span>Home</a>
+    <a href="notices.html" role="menuitem"><span class="dot"></span>Notice Board</a>
+    <a href="routine.html" role="menuitem"><span class="dot"></span>Class Routine</a>
+    <a href="exam-routine.html" role="menuitem"><span class="dot"></span>Exam Routine</a>
+    <a href="documents.html" role="menuitem"><span class="dot"></span>Documents / PDF</a>
+  </div>
+
+  <!-- taskbar -->
+  <footer class="taskbar">
+    <button class="start-btn" id="startBtn" aria-expanded="false" aria-controls="startMenu" type="button">START</button>
+    <a class="tb-link" href="homepage.html">home</a>
+    <a class="tb-link" href="notices.html">notices</a>
+    <a class="tb-link" href="routine.html">routine</a>
+    <a class="tb-link" href="exam-routine.html">exams</a>
+    <a class="tb-link on" href="documents.html">docs</a>
+  </footer>
+
+  <script>
+    /* ===== Google Drive: the NEUROX folder is shared as "anyone with the link can view" ===== */
+    const DRIVE_API_KEY = 'AIzaSyDLf_7jgsTQAGT7QkoG-7UFUmch8W9E4Ps';    // Google API key restricted to your site (fine to be public in the page)
+    const DRIVE_ROOT_ID = 'YOUR_ROOT_FOLDER_ID';   // the NEUROX folder's id (the part after /folders/ in its link)
+    const DRIVE_READY = !DRIVE_API_KEY.startsWith('YOUR_') && !DRIVE_ROOT_ID.startsWith('YOUR_');
+    const FOLDER_MIME = 'application/vnd.google-apps.folder';
+    const REFRESH_MS = 120000;   // new folders and files appear within two minutes
+    const SEEN_KEY = 'neurox_docs_seen';
+
+    /* ===== state ===== */
+    let trail = [{ id: DRIVE_ROOT_ID, name: 'documents' }];
+    let items = [];
+    let selected = null;
+    let query = '';
+    let animateNext = false;
+
+    /* "new" badges: what each folder looked like at the last visit */
+    let seenAll = {};
+    try { seenAll = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {}; } catch (e) { seenAll = {}; }
+    const baseline = {};   // folderId -> Set of ids at the start of this visit
+    const current = {};    // folderId -> Set of ids listed now
+    const opened = new Set();
+
+    /* ===== elements ===== */
+    const $ = id => document.getElementById(id);
+    const crumbsEl = $('crumbs');
+    const itemList = $('itemList');
+    const countLabel = $('countLabel');
+    const statusLine = $('statusLine');
+    const searchIn = $('searchIn');
+    const reader = $('reader');
+    const readerBody = $('readerBody');
+
+    /* ===== helpers ===== */
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+    function link(text, href) {
+      const a = el('a', 'btn', text);
+      a.href = href; a.target = '_blank'; a.rel = 'noopener';
+      return a;
+    }
+    function setStatus(msg, cls) {
+      statusLine.textContent = msg;
+      statusLine.className = 'status-line' + (cls ? ' ' + cls : '');
+    }
+    const isFolder = f => f.mimeType === FOLDER_MIME;
+    function kindTag(f) {
+      if (isFolder(f)) return 'dir';
+      if (f.mimeType === 'application/pdf') return 'pdf';
+      if (f.mimeType && f.mimeType.startsWith('image/')) return 'img';
+      if (f.mimeType && f.mimeType.startsWith('application/vnd.google-apps.')) return 'doc';
+      return 'file';
+    }
+    function fmtSize(bytes) {
+      const n = Number(bytes);
+      if (!n) return '';
+      return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB';
+    }
+    function metaOf(f) {
+      if (isFolder(f)) return 'folder';
+      const date = f.modifiedTime ? new Date(f.modifiedTime).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+      return [fmtSize(f.size), date].filter(Boolean).join(' · ');
+    }
+
+    /* ===== new-item tracking ===== */
+    function trackFolder(folderId, list) {
+      const ids = new Set(list.map(f => f.id));
+      current[folderId] = ids;
+      if (!(folderId in baseline)) {
+        // first look at this folder in this visit: items already known are not "new"
+        baseline[folderId] = seenAll[folderId] ? new Set(seenAll[folderId]) : ids;
+      }
+    }
+    function isNewItem(f) {
+      const base = baseline[trail[trail.length - 1].id];
+      return !!base && !base.has(f.id) && !opened.has(f.id);
+    }
+    function saveSeen() {
+      for (const k in current) seenAll[k] = [...current[k]];
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(seenAll)); } catch (e) { /* private mode: no badges, nothing breaks */ }
+    }
+    window.addEventListener('pagehide', saveSeen);
+
+    /* ===== Drive: list a folder (follows pages, so big folders load fully) ===== */
+    async function listFolder(folderId) {
+      const all = [];
+      let pageToken = '';
+      do {
+        const params = new URLSearchParams({
+          q: `'${folderId}' in parents and trashed = false`,
+          fields: 'nextPageToken, files(id,name,mimeType,size,modifiedTime)',
+          orderBy: 'folder,name',
+          pageSize: '200',
+          key: DRIVE_API_KEY
+        });
+        if (pageToken) params.set('pageToken', pageToken);
+        const res = await fetch('https://www.googleapis.com/drive/v3/files?' + params);
+        const data = await res.json();
+        if (!res.ok) throw new Error((data.error && data.error.message) || 'HTTP ' + res.status);
+        all.push(...(data.files || []));
+        pageToken = data.nextPageToken || '';
+      } while (pageToken);
+      return all;
+    }
+
+    async function loadFolder(quiet = false) {
+      if (!DRIVE_READY) {
+        items = [];
+        setStatus('add your drive api key and folder id at the top of this file', 'err');
+        render();
+        return;
+      }
+      if (!quiet) setStatus('scanning folder', 'scan');
+      const keep = selected && selected.id;
+      const folderId = trail[trail.length - 1].id;
+      try {
+        items = await listFolder(folderId);
+        trackFolder(folderId, items);
+        if (!quiet) setStatus('');
+      } catch (err) {
+        if (quiet) return;   // keep the last good list on screen
+        items = [];
+        setStatus('could not load: ' + err.message + ' · check the api key, and that the folder is shared as anyone with the link', 'err');
+      }
+      selected = keep ? (items.find(f => f.id === keep) || null) : null;
+      render();
+    }
+
+    function enterFolder(f) {
+      opened.add(f.id);
+      trail.push({ id: f.id, name: f.name });
+      query = '';
+      searchIn.value = '';
+      animateNext = true;
+      loadFolder();
+    }
+    function goTo(index) {
+      trail = trail.slice(0, index + 1);
+      query = '';
+      searchIn.value = '';
+      animateNext = true;
+      loadFolder();
+    }
+    function selectFile(f) {
+      opened.add(f.id);
+      selected = f;
+      renderList();
+      renderReader();
+      reader.classList.add('open');   // phones: slides the preview over the list
+      reader.scrollTop = 0;
+    }
+
+    /* ===== rendering ===== */
+    function visibleItems() {
+      const q = query.trim().toLowerCase();
+      return items
+        .filter(f => !q || f.name.toLowerCase().includes(q))
+        .sort((a, b) => (isFolder(b) - isFolder(a)) || a.name.localeCompare(b.name));
+    }
+    function renderCrumbs() {
+      crumbsEl.innerHTML = '';
+      trail.forEach((step, i) => {
+        if (i > 0) crumbsEl.appendChild(el('span', 'sep', '/'));
+        const last = i === trail.length - 1;
+        const b = el('button', 'crumb' + (last ? ' current' : ''), step.name);
+        b.type = 'button';
+        if (!last) b.addEventListener('click', () => goTo(i));
+        crumbsEl.appendChild(b);
+      });
+    }
+    function makeItem(f) {
+      const kind = kindTag(f);
+      const card = el('div', 'item k-' + kind + (selected && selected.id === f.id ? ' active' : ''));
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.appendChild(el('span', 'tag ' + kind, kind));
+      const text = el('div', 'item-text');
+      const name = el('div', 'item-name', f.name);
+      if (isNewItem(f)) name.appendChild(el('span', 'new-badge', 'new'));
+      text.appendChild(name);
+      text.appendChild(el('div', 'item-meta', metaOf(f)));
+      card.appendChild(text);
+      card.appendChild(el('span', 'chev', isFolder(f) ? '›' : ''));
+      const open = () => (isFolder(f) ? enterFolder(f) : selectFile(f));
+      card.addEventListener('click', open);
+      card.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+      });
+      return card;
+    }
+    function renderList() {
+      const list = visibleItems();
+      countLabel.textContent = list.length + (list.length === 1 ? ' item' : ' items');
+      itemList.innerHTML = '';
+      if (!list.length) {
+        itemList.appendChild(el('div', 'empty', items.length ? 'no matches.' : 'this folder is empty.'));
+      } else {
+        list.forEach(f => itemList.appendChild(makeItem(f)));
+      }
+      if (animateNext) {
+        animateNext = false;
+        itemList.classList.remove('slide-in');
+        void itemList.offsetWidth;   // restart the animation
+        itemList.classList.add('slide-in');
+      }
+    }
+    function renderReader() {
+      readerBody.innerHTML = '';
+      if (!selected) {
+        readerBody.appendChild(el('div', 'reader-empty', 'select a file to preview it here.'));
+        return;
+      }
+      const f = selected;
+      readerBody.appendChild(el('h2', 'r-title', f.name));
+      readerBody.appendChild(el('p', 'r-meta', metaOf(f)));
+      if (f.id) {
+        const frame = document.createElement('iframe');
+        frame.className = 'preview';
+        frame.src = 'https://drive.google.com/file/d/' + f.id + '/preview';
+        frame.title = f.name;
+        readerBody.appendChild(frame);
+        readerBody.appendChild(el('p', 'r-note', 'if the preview stays blank (some phone browsers do this), use open in drive.'));
+      }
+      const acts = el('div', 'r-actions');
+      acts.append(
+        link('open in drive', 'https://drive.google.com/file/d/' + f.id + '/view'),
+        link('download', 'https://drive.google.com/uc?export=download&id=' + f.id)
+      );
+      readerBody.appendChild(acts);
+    }
+    function render() {
+      renderCrumbs();
+      renderList();
+      renderReader();
+    }
+
+    /* ===== events ===== */
+    searchIn.addEventListener('input', () => { query = searchIn.value; renderList(); });
+    $('readerBack').addEventListener('click', () => reader.classList.remove('open'));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') reader.classList.remove('open'); });
+
+    /* windows: maximise toggles full width; minimise un-maximises first, otherwise goes home; close goes home */
+    document.querySelectorAll('.wbtns .max').forEach(b => {
+      b.addEventListener('click', () => b.closest('[data-win]').classList.toggle('maxed'));
+    });
+    document.querySelectorAll('.wbtns .min').forEach(b => {
+      b.addEventListener('click', () => {
+        const win = b.closest('[data-win]');
+        if (win.classList.contains('maxed')) win.classList.remove('maxed');
+        else window.location.href = 'homepage.html';
+      });
+    });
+    document.querySelectorAll('.wbtns .close').forEach(b => {
+      b.addEventListener('click', () => { window.location.href = 'homepage.html'; });
+    });
+
+    const startBtn = $('startBtn');
+    const startMenu = $('startMenu');
+    startBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      const open = startMenu.classList.toggle('hidden') === false;
+      startBtn.setAttribute('aria-expanded', open);
+    });
+    document.addEventListener('click', e => {
+      if (!startMenu.contains(e.target) && e.target !== startBtn) {
+        startMenu.classList.add('hidden');
+        startBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    /* desktop only: a few falling petals in the background */
+    (function petals() {
+      if (matchMedia('(max-width: 899px)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const box = document.createElement('div');
+      box.className = 'petals';
+      for (let i = 0; i < 14; i++) {
+        const p = document.createElement('span');
+        p.style.left = (Math.random() * 100) + '%';
+        p.style.animationDuration = (14 + Math.random() * 12) + 's';
+        p.style.animationDelay = (-Math.random() * 20) + 's';
+        p.style.opacity = (0.3 + Math.random() * 0.4).toFixed(2);
+        box.appendChild(p);
+      }
+      document.body.appendChild(box);
+    })();
+
+    loadFolder();
+    setInterval(() => loadFolder(true), REFRESH_MS);
+  </script>
+</body>
+</html>

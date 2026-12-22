@@ -1,6 +1,8 @@
 // NEUROX service worker: shows alerts when the site is closed.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+// empty fetch handler: browsers need one before they offer "install app"; pages still load from the network
+self.addEventListener('fetch', () => {});
 
 self.addEventListener('push', event => {
   event.waitUntil((async () => {
