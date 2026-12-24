@@ -531,9 +531,15 @@
   <div class="live-toast hidden" id="liveToast" role="status" aria-live="polite"></div>
   <script>
     /* ===== Supabase: fill these in once your project exists ===== */
-    const SUPABASE_URL = 'YOUR_PROJECT_URL';
-    const SUPABASE_KEY = 'YOUR_ANON_KEY';   // public anon key only, never the service key
-    const VAPID_PUBLIC_KEY = 'YOUR_VAPID_PUBLIC_KEY';   // public key only; the private key goes in Supabase secrets
+    const SUPABASE_URL = 'https://xpkxqpsqqfkkyrmchkau.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_HGrwg3wdFuiIKUcF4F3jow_3iBh0lJt';   // publishable key only, never the secret key
+    const VAPID_PUBLIC_KEY = 'BKvOEXLdZyzX01jn7kzZ4ASw0KCr5FZQadYEvXlDofqHNMBuqhc-tBDmPz9ognI5LeoNLiKx2eBh-LfRa7slxcU';   // public key only; the private key goes in Supabase secrets
+    /* viewers see the newest notice, plus every pinned or urgent one */
+    function visibleNotices(list) {
+      if (!list.length) return [];
+      const latest = list.reduce((a, b) => (new Date(b.created_at) > new Date(a.created_at) ? b : a));
+      return list.filter(n => n === latest || n.pinned || n.tag === 'urgent');
+    }
     const sb = (window.supabase && !SUPABASE_URL.startsWith('YOUR_'))
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
       : null;
@@ -782,9 +788,9 @@
       if (!sb) {
         label = 'sample';
       } else {
-        const { data, error } = await sb.from('notices').select('title, body, tag, pinned, created_at').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(3);
+        const { data, error } = await sb.from('notices').select('title, body, tag, pinned, created_at').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(50);
         if (error) { rows = []; label = 'load failed'; }
-        else rows = data || [];
+        else rows = visibleNotices(data || []).slice(0, 3);
       }
       box.innerHTML = '';
       if (!rows.length && !label) {

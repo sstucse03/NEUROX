@@ -140,7 +140,7 @@ alter table routine_slots replica identity full;
 alter table exams replica identity full;
 
 -- ---------- background push alerts (homepage bell) ----------
--- set YOUR_PROJECT_REF (the part before .supabase.co) and YOUR_ANON_KEY (the public anon key) before running
+-- set xpkxqpsqqfkkyrmchkau (the part before .supabase.co) and sb_publishable_HGrwg3wdFuiIKUcF4F3jow_3iBh0lJt (the public anon key) before running
 create extension if not exists pg_net;
 create extension if not exists pg_cron;
 
@@ -172,9 +172,9 @@ create or replace function public.push_change() returns trigger
 language plpgsql as $$
 begin
   perform net.http_post(
-    url := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-alerts',
-    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer YOUR_ANON_KEY'),
-    body := jsonb_build_object('type', TG_ARGS[0], 'record', to_jsonb(NEW))
+    url := 'https://xpkxqpsqqfkkyrmchkau.supabase.co/functions/v1/send-alerts',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer sb_publishable_HGrwg3wdFuiIKUcF4F3jow_3iBh0lJt'),
+    body := jsonb_build_object('type', TG_ARGV[0], 'record', to_jsonb(NEW))
   );
   return NEW;
 end $$;
@@ -194,8 +194,8 @@ create trigger exams_push after insert or update on exams
 -- every minute: reminders for classes and exams
 select cron.schedule('neurox-alerts-minute', '* * * * *', $$
   select net.http_post(
-    url := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-alerts',
-    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer YOUR_ANON_KEY'),
+    url := 'https://xpkxqpsqqfkkyrmchkau.supabase.co/functions/v1/send-alerts',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer sb_publishable_HGrwg3wdFuiIKUcF4F3jow_3iBh0lJt'),
     body := '{"type":"tick"}'::jsonb
   );
 $$);
@@ -245,3 +245,9 @@ create policy "info read class rep" on public.class_rep for select using (true);
 drop policy if exists "admin writes class rep" on public.class_rep;
 create policy "admin writes class rep" on public.class_rep for all
   using (public.my_role() in ('admin', 'root')) with check (public.my_role() in ('admin', 'root'));
+
+-- ---------- notice tags: announcements are a tag too ----------
+alter table notices drop constraint if exists notices_tag_check;
+alter table notices add constraint notices_tag_check check (tag in ('urgent', 'exam', 'general', 'announcement'));
+-- Account changes (listing accounts, giving or removing the CR role) go through the
+-- manage-accounts edge function, because only the server can read account emails.

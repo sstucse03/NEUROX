@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Cinzel:wght@600;800&family=Share+Tech+Mono&display=swap">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #0d0904;
@@ -272,6 +273,8 @@
         </div>
       </header>
 
+      <div class="status" id="globalStatus"></div>
+
       <!-- signed out: sign-in form (connects to Supabase once it is set up) -->
       <div class="signin" id="signinBox">
         <h2>sign in</h2>
@@ -282,7 +285,7 @@
         </div>
         <button class="btn primary" id="signInBtn" type="button">sign in</button>
         <div class="status" id="signinStatus"></div>
-        <p class="note">sign-in turns on once Supabase is connected. until then, nothing here can be changed.</p>
+        <p class="note">use the email and password your admin gave you.</p>
       </div>
 
       <!-- signed in: the workspace -->
@@ -350,6 +353,11 @@
             <label class="field"><span>choose from students</span><select id="crSel"></select></label>
             <button class="btn primary" id="makeCr" type="button">make class rep</button>
           </div>
+          <div class="form-row" style="margin-top:14px">
+            <label class="field"><span>CR phone</span><input id="crPhone" type="text"></label>
+            <label class="field"><span>CR email</span><input id="crEmail" type="text"></label>
+            <button class="btn primary" id="saveCrContact" type="button">save contact</button>
+          </div>
           <div class="status" id="crStatus"></div>
 
           <div class="panel-head" style="margin-top:26px">accounts <span class="line"></span></div>
@@ -401,58 +409,65 @@
   </footer>
 
   <script>
-    /* ===== settings =====
-       ROLE_PREVIEW is only for trying the panel on your own computer.
-       Keep it 'guest' on the live site. Real sign-in comes from Supabase. */
-    const ROLE_PREVIEW = 'guest';            // 'guest' | 'cr' | 'admin'
+    /* ===== Supabase: the real database and sign-in ===== */
+    const SUPABASE_URL = 'https://xpkxqpsqqfkkyrmchkau.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_HGrwg3wdFuiIKUcF4F3jow_3iBh0lJt';   // publishable key only, never the secret key
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    /* Google Drive upload. Paste the OAuth Client ID from Google Cloud here. */
+    /* ===== Google Drive upload: paste the OAuth Client ID from Google Cloud here ===== */
     const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID';
     const DRIVE_ROOT_ID = '1_rPbdc5oZGfWNmyOjOl1drFPeXJe9Pei';   // the NEUROX folder
     const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
 
-    /* ===== sample data: replaced by Supabase tables once connected ===== */
-    const data = {
-      notices: [
-        { title: 'Sample notice', body: 'Replace with a real notice.', tag: 'general', pinned: 'no', date: '2026-12-22' }
-      ],
-      exams: [
-        { subject: 'Sample subject', date: '2026-12-28', time: '10:00', room: 'Room 000' }
-      ],
-      routine: [
-        { day: 'Sunday', time: '09:00', subject: 'Sample class', room: 'Room 000' }
-      ],
-      students: [
-        { name: 'Sample Student 01', studentId: 'CSE-03-001' },
-        { name: 'Sample Student 02', studentId: 'CSE-03-002' },
-        { name: 'Sample Student 03', studentId: 'CSE-03-003' }
-      ],
-      teachers: [
-        { name: 'Sample Teacher', subject: 'Sample subject', phone: '+880 1X00-000001', email: 'teacher@example.com' }
-      ],
-      cr: { name: 'Sample CR', studentId: 'CSE-03-000' },
-      accounts: [
-        { email: 'admin@example.com', role: 'admin' },
-        { email: 'cr@example.com', role: 'rep' }
-      ]
-    };
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const YESNO = ['no', 'yes'];
+    const hm = t => (t ? String(t).slice(0, 5) : '');
+    const isYes = v => v === 'yes';
 
-    /* what each list looks like, and who may change it */
+    /* how each list maps to its table: editor fields on one side, database columns on the other */
     const SECTIONS = {
-      notices:  { fields: [['title', 'title'], ['body', 'message'], ['tag', 'tag', ['general', 'exam', 'urgent', 'announcement']], ['pinned', 'pinned', ['no', 'yes']], ['date', 'date']], main: 'title', meta: n => [n.tag, n.pinned === 'yes' ? 'pinned' : '', n.date].filter(Boolean).join(' · '), staff: true, title: 'notice' },
-      exams:    { fields: [['subject', 'subject'], ['date', 'date (yyyy-mm-dd)'], ['time', 'time'], ['room', 'room']], main: 'subject', meta: e => [e.date, e.time, e.room].filter(Boolean).join(' · '), staff: true, title: 'exam' },
-      routine:  { fields: [['day', 'day'], ['time', 'time'], ['subject', 'subject'], ['room', 'room']], main: 'subject', meta: s => [s.day, s.time, s.room].filter(Boolean).join(' · '), staff: true, title: 'class' },
-      students: { fields: [['name', 'name'], ['studentId', 'student ID']], main: 'name', meta: s => s.studentId, staff: false, title: 'student' },
-      teachers: { fields: [['name', 'name'], ['subject', 'subject'], ['phone', 'phone'], ['email', 'email']], main: 'name', meta: t => [t.subject, t.phone, t.email].filter(Boolean).join(' · '), staff: false, title: 'teacher' }
+      notices: {
+        table: 'notices', title: 'notice', main: 'title', staff: true,
+        fields: [['title', 'title'], ['body', 'message'], ['tag', 'tag', ['general', 'exam', 'urgent', 'announcement']], ['pinned', 'pinned', YESNO]],
+        meta: n => [n.tag, n.pinned === 'yes' ? 'pinned' : ''].filter(Boolean).join(' · '),
+        fromRow: r => ({ id: r.id, title: r.title, body: r.body || '', tag: r.tag, pinned: r.pinned ? 'yes' : 'no' }),
+        toRow: v => ({ title: v.title, body: v.body || null, tag: v.tag, pinned: isYes(v.pinned) })
+      },
+      exams: {
+        table: 'exams', title: 'exam', main: 'subject', staff: true,
+        fields: [['subject', 'subject'], ['date', 'date (yyyy-mm-dd)'], ['time', 'start time (hh:mm)'], ['room', 'room'], ['notes', 'notes']],
+        meta: e => [e.date, e.time, e.room].filter(Boolean).join(' · '),
+        fromRow: r => ({ id: r.id, subject: r.subject, date: r.exam_date, time: hm(r.start_time), room: r.room || '', notes: r.notes || '' }),
+        toRow: v => ({ subject: v.subject, exam_date: v.date, start_time: v.time || null, room: v.room || null, notes: v.notes || null })
+      },
+      routine: {
+        table: 'routine_slots', title: 'class', main: 'subject', staff: true,
+        fields: [['day', 'day', DAYS], ['time', 'start (hh:mm)'], ['endTime', 'end (hh:mm)'], ['subject', 'subject'], ['teacher', 'teacher'], ['room', 'room'], ['major', 'major class', YESNO]],
+        meta: s => [s.day, s.time + '–' + s.endTime, s.room].filter(Boolean).join(' · '),
+        fromRow: r => ({ id: r.id, day: DAYS[r.day_of_week], time: hm(r.start_time), endTime: hm(r.end_time), subject: r.subject, teacher: r.teacher || '', room: r.room || '', major: r.is_major ? 'yes' : 'no' }),
+        toRow: v => ({ day_of_week: DAYS.indexOf(v.day), start_time: v.time, end_time: v.endTime, subject: v.subject, teacher: v.teacher || null, room: v.room || null, is_major: isYes(v.major) })
+      },
+      students: {
+        table: 'students', title: 'student', main: 'name', staff: false,
+        fields: [['name', 'name'], ['studentId', 'student ID']],
+        meta: s => s.studentId,
+        fromRow: r => ({ id: r.id, name: r.name, studentId: r.student_id }),
+        toRow: v => ({ name: v.name, student_id: v.studentId })
+      },
+      teachers: {
+        table: 'teachers', title: 'teacher', main: 'name', staff: false,
+        fields: [['name', 'name'], ['subject', 'subject'], ['phone', 'phone'], ['email', 'email']],
+        meta: t => [t.subject, t.phone, t.email].filter(Boolean).join(' · '),
+        fromRow: r => ({ id: r.id, name: r.name, subject: r.subject || '', phone: r.phone || '', email: r.email || '' }),
+        toRow: v => ({ name: v.name, subject: v.subject || null, phone: v.phone || null, email: v.email || null })
+      }
     };
 
     /* ===== state ===== */
-    let role = ROLE_PREVIEW;
-    let accessToken = null;
-    let tokenExpiry = 0;
-    let tokenClient = null;
-    let editing = null;   // { key, index }
+    let role = 'guest';          // 'guest' | 'cr' | 'admin'
+    let editing = null;          // { key, index }
     const uploads = [];
+    const data = { notices: [], exams: [], routine: [], students: [], teachers: [], cr: {}, accounts: [] };
 
     /* ===== helpers ===== */
     const $ = id => document.getElementById(id);
@@ -473,18 +488,86 @@
       return false;
     }
 
-    /* ===== sign-in (connects to Supabase later) ===== */
-    function signIn() {
-      setStatus('signinStatus', 'sign-in is not connected yet. it turns on when Supabase is set up.', 'err');
+    /* ===== loading ===== */
+    async function loadAll() {
+      const [n, ex, rt, st, te, cr] = await Promise.all([
+        sb.from('notices').select('*').order('created_at', { ascending: false }),
+        sb.from('exams').select('*').order('exam_date').order('start_time'),
+        sb.from('routine_slots').select('*').order('day_of_week').order('start_time'),
+        sb.from('students').select('*').order('name'),
+        sb.from('teachers').select('*').order('name'),
+        sb.from('class_rep').select('*').eq('id', 1).maybeSingle()
+      ]);
+      const failed = [n, ex, rt, st, te, cr].find(x => x.error);
+      if (failed) setStatus('globalStatus', 'could not load everything: ' + failed.error.message, 'err');
+      else setStatus('globalStatus', '');
+      data.notices = (n.data || []).map(SECTIONS.notices.fromRow);
+      data.exams = (ex.data || []).map(SECTIONS.exams.fromRow);
+      data.routine = (rt.data || []).map(SECTIONS.routine.fromRow);
+      data.students = (st.data || []).map(SECTIONS.students.fromRow);
+      data.teachers = (te.data || []).map(SECTIONS.teachers.fromRow);
+      data.cr = cr.data ? { name: cr.data.name || '', studentId: cr.data.student_id || '', phone: cr.data.phone || '', email: cr.data.email || '' } : {};
+      if (role === 'admin') await loadAccounts();
+      renderAll();
     }
-    function signOut() {
+
+    /* ===== accounts (through the manage-accounts function, admin only) ===== */
+    async function callAccounts(body) {
+      const { data: s } = await sb.auth.getSession();
+      const token = s.session && s.session.access_token;
+      const res = await fetch(SUPABASE_URL + '/functions/v1/manage-accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token },
+        body: JSON.stringify(body)
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || ('HTTP ' + res.status));
+      return json;
+    }
+    async function loadAccounts() {
+      try {
+        const r = await callAccounts({ action: 'list' });
+        data.accounts = r.accounts || [];
+      } catch (err) {
+        data.accounts = [];
+        setStatus('crStatus', 'accounts: ' + err.message, 'err');
+      }
+    }
+
+    /* ===== sign-in and roles ===== */
+    async function signIn() {
+      const email = $('emailIn').value.trim();
+      const password = $('passIn').value;
+      if (!email || !password) return setStatus('signinStatus', 'enter your email and password.', 'err');
+      setStatus('signinStatus', 'signing in…', '');
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) return setStatus('signinStatus', 'sign-in failed: ' + error.message, 'err');
+      $('passIn').value = '';
+      await enterWorkspace();
+    }
+    async function enterWorkspace() {
+      const { data: s } = await sb.auth.getSession();
+      if (!s.session) { role = 'guest'; paintRole(); return; }
+      const { data: row } = await sb.from('roles').select('role').eq('user_id', s.session.user.id).maybeSingle();
+      const r = row && row.role;
+      if (!r) {
+        await sb.auth.signOut();
+        role = 'guest';
+        paintRole();
+        setStatus('signinStatus', 'this account has no class representative or admin role. ask the admin.', 'err');
+        return;
+      }
+      role = (r === 'root' || r === 'admin') ? 'admin' : 'cr';
+      paintRole();
+      await loadAll();
+    }
+    async function signOut() {
+      await sb.auth.signOut();
       role = 'guest';
-      accessToken = null;
-      tokenExpiry = 0;
       paintRole();
     }
 
-    /* ===== rendering by role ===== */
+    /* ===== rendering ===== */
     function paintRole() {
       const signedIn = role !== 'guest';
       $('signinBox').classList.toggle('hidden', signedIn);
@@ -493,10 +576,9 @@
       const label = $('modeLabel');
       label.textContent = role === 'admin' ? 'admin' : role === 'cr' ? 'class representative' : 'signed out';
       label.classList.toggle('on', signedIn);
+      document.body.classList.toggle('can-edit', signedIn);
       document.querySelectorAll('[data-role="admin"]').forEach(t => t.classList.toggle('hidden', role !== 'admin'));
-      if (signedIn) {
-        showTab('notices');
-      }
+      if (signedIn) showTab('notices');
       renderAll();
     }
     function showTab(name) {
@@ -534,6 +616,8 @@
 
     function renderCR() {
       $('crNow').textContent = data.cr.name ? data.cr.name + (data.cr.studentId ? '  ·  ' + data.cr.studentId : '') : 'not chosen yet';
+      $('crPhone').value = data.cr.phone || '';
+      $('crEmail').value = data.cr.email || '';
       const sel = $('crSel');
       sel.innerHTML = '';
       data.students.forEach((s, i) => {
@@ -548,27 +632,29 @@
     function renderAccounts() {
       const list = $('accList');
       list.innerHTML = '';
-      data.accounts.forEach((a, i) => {
+      data.accounts.forEach(a => {
         const row = el('div', 'row');
         const main = el('div');
-        main.appendChild(el('div', 'row-name', a.email));
-        main.appendChild(el('div', 'row-meta', a.role === 'admin' ? 'admin' : a.role === 'rep' ? 'class representative' : 'no role'));
+        main.appendChild(el('div', 'row-name', a.email + (a.isYou ? '  (you)' : '')));
+        main.appendChild(el('div', 'row-meta', a.role === 'admin' || a.role === 'root' ? 'admin (fixed)' : a.role === 'rep' ? 'class representative' : 'no role'));
         row.appendChild(main);
-        const acts = el('div', 'row-acts');
-        if (a.role === 'admin') {
-          acts.appendChild(el('span', 'row-meta', 'admin role is fixed'));
-        } else {
+        if (a.role !== 'admin' && a.role !== 'root' && !a.isYou) {
+          const acts = el('div', 'row-acts');
           const sel = document.createElement('select');
           [['none', 'no role'], ['rep', 'class representative']].forEach(([v, t]) => {
             const o = el('option', '', t); o.value = v; if (a.role === v) o.selected = true; sel.appendChild(o);
           });
-          sel.addEventListener('change', () => { data.accounts[i].role = sel.value; renderAccounts(); });
+          sel.addEventListener('change', async () => {
+            try {
+              await callAccounts({ action: 'set', email: a.email, role: sel.value });
+              setStatus('crStatus', a.email + ' updated.', 'ok');
+              await loadAccounts();
+              renderAccounts();
+            } catch (err) { setStatus('crStatus', err.message, 'err'); renderAccounts(); }
+          });
           acts.appendChild(sel);
-          const del = el('button', 'tiny del', 'remove'); del.type = 'button';
-          del.addEventListener('click', () => { data.accounts.splice(i, 1); renderAccounts(); });
-          acts.appendChild(del);
+          row.appendChild(acts);
         }
-        row.appendChild(acts);
         list.appendChild(row);
       });
       if (!data.accounts.length) list.appendChild(el('div', 'empty', 'no accounts yet.'));
@@ -581,7 +667,7 @@
       renderUploads();
     }
 
-    /* ===== editor (notices, exams, routine, info) ===== */
+    /* ===== editor ===== */
     function openEditor(key, index) {
       if (!canEdit(key)) return;
       const cfg = SECTIONS[key];
@@ -615,46 +701,71 @@
       $('dlg').showModal();
     }
 
-    $('dlgForm').addEventListener('submit', e => {
+    $('dlgForm').addEventListener('submit', async e => {
       if (e.submitter && e.submitter.value === 'cancel') { $('dlg').close(); return; }
       e.preventDefault();
       if (!editing) return;
       const { key, index } = editing;
+      const cfg = SECTIONS[key];
       if (!canEdit(key)) return;
       const values = {};
       $('dlgFields').querySelectorAll('input, select, textarea').forEach(i => { values[i.name] = i.value.trim(); });
-      if (!values[SECTIONS[key].main]) return;
-      if (index === null) data[key].push(values); else data[key][index] = values;
+      if (!values[cfg.main]) return;
+      const row = cfg.toRow(values);
+      const req = index === null
+        ? sb.from(cfg.table).insert(row)
+        : sb.from(cfg.table).update(row).eq('id', data[key][index].id);
+      const { error } = await req;
+      if (error) return alert('could not save: ' + error.message);
       editing = null;
       $('dlg').close();
-      renderList(key);
+      await loadAll();
     });
 
-    function removeItem(key, index) {
+    async function removeItem(key, index) {
       if (!canEdit(key)) return;
-      const name = data[key][index][SECTIONS[key].main];
-      if (!confirm('remove ' + name + '?')) return;
-      data[key].splice(index, 1);
-      renderList(key);
+      const cfg = SECTIONS[key];
+      if (!confirm('remove ' + data[key][index][cfg.main] + '?')) return;
+      const { error } = await sb.from(cfg.table).delete().eq('id', data[key][index].id);
+      if (error) return alert('could not remove: ' + error.message);
+      await loadAll();
     }
 
     /* ===== admin: class representative and accounts ===== */
-    $('makeCr').addEventListener('click', () => {
+    $('makeCr').addEventListener('click', async () => {
       if (role !== 'admin') return;
       const s = data.students[Number($('crSel').value)];
       if (!s) return;
-      data.cr = { name: s.name, studentId: s.studentId };
-      renderCR();
+      const { error } = await sb.from('class_rep').upsert({
+        id: 1, name: s.name, student_id: s.studentId, phone: data.cr.phone || null, email: data.cr.email || null
+      });
+      if (error) return setStatus('crStatus', 'could not save: ' + error.message, 'err');
       setStatus('crStatus', s.name + ' is now the class representative.', 'ok');
+      await loadAll();
     });
-    $('addAcc').addEventListener('click', () => {
+    $('saveCrContact').addEventListener('click', async () => {
+      if (role !== 'admin' || !data.cr.name) return setStatus('crStatus', 'choose the class representative first.', 'err');
+      const { error } = await sb.from('class_rep').upsert({
+        id: 1, name: data.cr.name, student_id: data.cr.studentId,
+        phone: $('crPhone').value.trim() || null, email: $('crEmail').value.trim() || null
+      });
+      if (error) return setStatus('crStatus', 'could not save: ' + error.message, 'err');
+      setStatus('crStatus', 'contact saved.', 'ok');
+      await loadAll();
+    });
+    $('addAcc').addEventListener('click', async () => {
       if (role !== 'admin') return;
       const email = $('newAcc').value.trim();
-      if (!email || !email.includes('@')) return setStatus('crStatus', 'enter a valid email.', 'err');
-      if (data.accounts.some(a => a.email === email)) return setStatus('crStatus', 'that account already exists.', 'err');
-      data.accounts.push({ email, role: 'none' });
-      $('newAcc').value = '';
-      renderAccounts();
+      if (!email.includes('@')) return setStatus('crStatus', 'enter a valid email.', 'err');
+      try {
+        await callAccounts({ action: 'set', email, role: 'rep' });
+        $('newAcc').value = '';
+        setStatus('crStatus', email + ' is now a class representative.', 'ok');
+        await loadAccounts();
+        renderAccounts();
+      } catch (err) {
+        setStatus('crStatus', err.message, 'err');
+      }
     });
 
     /* ===== documents: Google Drive upload ===== */
@@ -774,6 +885,7 @@
     $('signInBtn').addEventListener('click', signIn);
     $('signOutBtn').addEventListener('click', signOut);
     $('driveConnect').addEventListener('click', connectDrive);
+    $('editCr').addEventListener('click', () => $('crPhone').focus());
 
     /* windows: maximise toggles full width; minimise un-maximises first, otherwise goes home; close goes home */
     document.querySelectorAll('.wbtns .max').forEach(b => {
@@ -805,6 +917,7 @@
     });
 
     paintRole();
+    enterWorkspace();
   </script>
 </body>
 </html>

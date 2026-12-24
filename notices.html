@@ -534,8 +534,8 @@
 
   <script>
     /* ===== Supabase: fill these in once your project exists ===== */
-    const SUPABASE_URL = 'YOUR_PROJECT_URL';
-    const SUPABASE_KEY = 'YOUR_ANON_KEY';   // public anon key only, never the service key
+    const SUPABASE_URL = 'https://xpkxqpsqqfkkyrmchkau.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_HGrwg3wdFuiIKUcF4F3jow_3iBh0lJt';   // publishable key only, never the secret key
     const sb = (window.supabase && !SUPABASE_URL.startsWith('YOUR_'))
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
       : null;
@@ -751,10 +751,18 @@
         }
         return;
       }
-      notices = data || [];
-      announceNew(notices);
+      const all = data || [];
+      announceNew(all);
+      notices = canEdit ? all : visibleNotices(all);
       if (!opts.quiet) setStatus(canEdit ? 'signed in as ' + session.role : 'read-only · log in with the shell to post');
       render();
+    }
+
+    /* viewers see the newest notice, plus every pinned or urgent one; older ones stay in the database */
+    function visibleNotices(list) {
+      if (!list.length) return [];
+      const latest = list.reduce((a, b) => (new Date(b.created_at) > new Date(a.created_at) ? b : a));
+      return list.filter(n => n === latest || n.pinned || n.tag === 'urgent');
     }
 
     async function saveNotice(e) {

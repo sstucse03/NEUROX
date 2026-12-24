@@ -9,6 +9,7 @@
   <meta name="theme-color" content="#b44dff">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Cinzel:wght@600;800&family=Share+Tech+Mono&display=swap">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #0c0814;
@@ -308,21 +309,24 @@
     /* ===== settings ===== */
     /* Only the admin may edit. The real check comes from Supabase (RLS) once it is connected.
        Keep this false on the live site. Set it to true only on your own computer to try the editor. */
-    const ADMIN_PREVIEW = false;
-    const canEdit = ADMIN_PREVIEW;
+    const SUPABASE_URL = 'https://xpkxqpsqqfkkyrmchkau.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_HGrwg3wdFuiIKUcF4F3jow_3iBh0lJt';   // publishable key only
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const canEdit = false;   // edits happen in the Panel, signed in as admin
 
     /* ===== sample data: replace with Supabase tables when connected ===== */
-    let data = {
-      cr: { name: 'Sample CR', studentId: 'CSE-03-000', phone: '+880 1X00-000000', email: 'cr@example.com' },
-      students: [
-        { name: 'Sample Student 01', studentId: 'CSE-03-001' },
-        { name: 'Sample Student 02', studentId: 'CSE-03-002' },
-        { name: 'Sample Student 03', studentId: 'CSE-03-003' }
-      ],
-      teachers: [
-        { name: 'Sample Teacher', subject: 'Sample subject', phone: '+880 1X00-000001', email: 'teacher@example.com' }
-      ]
-    };
+    let data = { cr: {}, students: [], teachers: [] };
+
+    async function loadInfo() {
+      const [st, te, cr] = await Promise.all([
+        sb.from('students').select('name, student_id').order('name'),
+        sb.from('teachers').select('name, subject, phone, email').order('name'),
+        sb.from('class_rep').select('name, student_id, phone, email').eq('id', 1).maybeSingle()
+      ]);
+      data.students = (st.data || []).map(r => ({ name: r.name, studentId: r.student_id }));
+      data.teachers = (te.data || []).map(r => ({ name: r.name, subject: r.subject || '', phone: r.phone || '', email: r.email || '' }));
+      data.cr = cr.data ? { name: cr.data.name || '', studentId: cr.data.student_id || '', phone: cr.data.phone || '', email: cr.data.email || '' } : {};
+    }
 
     /* ===== elements ===== */
     const $ = id => document.getElementById(id);
@@ -519,7 +523,7 @@
       }
     });
 
-    renderAll();
+    loadInfo().then(renderAll);
   </script>
 </body>
 </html>
