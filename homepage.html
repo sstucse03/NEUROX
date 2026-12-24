@@ -1020,6 +1020,7 @@
       const row = (ev === 'DELETE' ? payload.old : payload.new) || {};
 
       if (kind === 'notice') {
+        loadHomeNotices();   // keep the notices window current, alerts on or off
         if (!liveOn || ev === 'DELETE') return;
         const type = noticeType(row);
         if (type) fireAlert(type, (type === 'announce' ? 'announcement: ' : 'important notice: ') + row.title, 'notices.html');
