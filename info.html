@@ -124,6 +124,7 @@
       background: linear-gradient(160deg, rgba(180, 77, 255, .14), rgba(10, 6, 18, .6));
       border: 1px solid var(--neon-hi); box-shadow: 0 0 22px rgba(180, 77, 255, .18);
     }
+    .cr-list { display: grid; gap: 14px; }
     .cr-badge { padding: 6px 10px; border: 1px solid var(--neon); font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: .16em; color: var(--neon-hi); }
     .cr-name { font-size: 20px; font-weight: 600; color: var(--ink); }
     .cr-meta { margin-top: 4px; font-family: 'Share Tech Mono', monospace; font-size: 11.5px; letter-spacing: .06em; color: var(--ink-dim); word-break: break-word; }
@@ -252,7 +253,7 @@
         <!-- class representative -->
         <section aria-labelledby="crHead">
           <div class="section-head" id="crHead">class representative <span class="spacer"></span> <button class="tiny admin-only" id="editCr" type="button">edit</button></div>
-          <div class="cr-card" id="crCard"></div>
+          <div class="cr-list" id="crCard"></div>
           <p class="note">the admin chooses the class representative on the Admin page.</p>
         </section>
 
@@ -316,17 +317,17 @@
     const canEdit = false;   // edits happen in the Panel, signed in as admin
 
     /* ===== sample data: replace with Supabase tables when connected ===== */
-    let data = { cr: {}, students: [], teachers: [] };
+    let data = { crs: [], students: [], teachers: [] };
 
     async function loadInfo() {
       const [st, te, cr] = await Promise.all([
         sb.from('students').select('name, student_id').order('name'),
         sb.from('teachers').select('name, subject, phone, email').order('name'),
-        sb.from('class_rep').select('name, student_id, phone, email').eq('id', 1).maybeSingle()
+        sb.from('class_rep').select('id, name, student_id, phone, email').order('id')
       ]);
       data.students = (st.data || []).map(r => ({ name: r.name, studentId: r.student_id }));
       data.teachers = (te.data || []).map(r => ({ name: r.name, subject: r.subject || '', phone: r.phone || '', email: r.email || '' }));
-      data.cr = cr.data ? { name: cr.data.name || '', studentId: cr.data.student_id || '', phone: cr.data.phone || '', email: cr.data.email || '' } : {};
+      data.crs = (cr.data || []).map(r => ({ name: r.name || '', studentId: r.student_id || '', phone: r.phone || '', email: r.email || '' }));
     }
 
     /* ===== elements ===== */
@@ -364,13 +365,18 @@
     /* ===== rendering ===== */
     function renderCR() {
       crCard.innerHTML = '';
-      const c = data.cr;
-      const info = el('div');
-      info.appendChild(el('div', 'cr-name', c.name || '—'));
-      info.appendChild(el('div', 'cr-meta', [c.studentId && 'ID ' + c.studentId, c.phone, c.email].filter(Boolean).join('  ·  ') || 'not set'));
-      crCard.appendChild(el('span', 'cr-badge', 'CR'));
-      crCard.appendChild(info);
-      crCard.appendChild(el('span', ''));
+      const list = data.crs.filter(c => c.name);
+      if (!list.length) { crCard.appendChild(el('div', 'cr-meta', 'no class representatives yet')); return; }
+      list.forEach(c => {
+        const card = el('div', 'cr-card');
+        card.appendChild(el('span', 'cr-badge', 'CR'));
+        const info = el('div');
+        info.appendChild(el('div', 'cr-name', c.name));
+        info.appendChild(el('div', 'cr-meta', [c.studentId && 'ID ' + c.studentId, c.phone, c.email].filter(Boolean).join('  ·  ') || 'not set'));
+        card.appendChild(info);
+        card.appendChild(el('span', ''));
+        crCard.appendChild(card);
+      });
     }
 
     function renderStudents() {

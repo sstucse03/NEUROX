@@ -216,7 +216,7 @@ create table if not exists public.teachers (
   created_at timestamptz default now()
 );
 create table if not exists public.class_rep (
-  id int primary key default 1 check (id = 1),
+  id int primary key default 1 check (id in (1, 2)),
   name text,
   student_id text,
   phone text,

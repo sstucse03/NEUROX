@@ -348,17 +348,9 @@
 
         <!-- admin -->
         <section class="content tab-panel hidden" id="tab-admin">
-          <div class="panel-head">class representative <span class="line"></span></div>
-          <div class="row" style="margin-bottom:10px"><div><div class="row-name" id="crNow">—</div><div class="row-meta">current class representative</div></div></div>
-          <div class="form-row">
-            <label class="field"><span>choose from students</span><select id="crSel"></select></label>
-            <button class="btn primary" id="makeCr" type="button">make class rep</button>
-          </div>
-          <div class="form-row" style="margin-top:14px">
-            <label class="field"><span>CR phone</span><input id="crPhone" type="text"></label>
-            <label class="field"><span>CR email</span><input id="crEmail" type="text"></label>
-            <button class="btn primary" id="saveCrContact" type="button">save contact</button>
-          </div>
+          <div class="panel-head">class representatives <span class="line"></span></div>
+          <p class="note">two class representatives per semester. the admin can also be one of them.</p>
+          <div id="crSlots"></div>
           <div class="status" id="crStatus"></div>
 
           <div class="panel-head" style="margin-top:26px">accounts <span class="line"></span></div>
@@ -468,7 +460,7 @@
     let role = 'guest';          // 'guest' | 'cr' | 'admin'
     let editing = null;          // { key, index }
     const uploads = [];
-    const data = { notices: [], exams: [], routine: [], students: [], teachers: [], cr: {}, accounts: [] };
+    const data = { notices: [], exams: [], routine: [], students: [], teachers: [], crs: [], accounts: [] };
 
     /* ===== helpers ===== */
     const $ = id => document.getElementById(id);
@@ -497,7 +489,7 @@
         sb.from('routine_slots').select('*').order('day_of_week').order('start_time'),
         sb.from('students').select('*').order('name'),
         sb.from('teachers').select('*').order('name'),
-        sb.from('class_rep').select('*').eq('id', 1).maybeSingle()
+        sb.from('class_rep').select('*').order('id')
       ]);
       const failed = [n, ex, rt, st, te, cr].find(x => x.error);
       if (failed) setStatus('globalStatus', 'could not load everything: ' + failed.error.message, 'err');
@@ -507,7 +499,10 @@
       data.routine = (rt.data || []).map(SECTIONS.routine.fromRow);
       data.students = (st.data || []).map(SECTIONS.students.fromRow);
       data.teachers = (te.data || []).map(SECTIONS.teachers.fromRow);
-      data.cr = cr.data ? { name: cr.data.name || '', studentId: cr.data.student_id || '', phone: cr.data.phone || '', email: cr.data.email || '' } : {};
+      data.crs = [1, 2].map(id => {
+        const r = (cr.data || []).find(x => x.id === id) || {};
+        return { id, name: r.name || '', studentId: r.student_id || '', phone: r.phone || '', email: r.email || '' };
+      });
       if (role === 'admin') await loadAccounts();
       renderAll();
     }
@@ -616,18 +611,101 @@
     }
 
     function renderCR() {
-      $('crNow').textContent = data.cr.name ? data.cr.name + (data.cr.studentId ? '  ·  ' + data.cr.studentId : '') : 'not chosen yet';
-      $('crPhone').value = data.cr.phone || '';
-      $('crEmail').value = data.cr.email || '';
-      const sel = $('crSel');
-      sel.innerHTML = '';
-      data.students.forEach((s, i) => {
-        const o = el('option', '', s.name + ' · ' + s.studentId);
-        o.value = i;
-        sel.appendChild(o);
+      const box = $('crSlots');
+      box.innerHTML = '';
+      const canEdit = role === 'admin';
+      (data.crs || []).forEach(c => {
+        const slot = el('div', 'cr-slot');
+        slot.style.marginBottom = '22px';
+        slot.appendChild(el('div', 'row-name', 'CR ' + c.id + ' · ' + (c.name ? c.name + (c.studentId ? '  ·  ' + c.studentId : '') : 'not chosen yet')));
+
+        const pick = el('div', 'form-row');
+        pick.style.marginTop = '10px';
+        const pickLabel = el('label', 'field');
+        pickLabel.appendChild(el('span', '', 'choose from students'));
+        const sel = document.createElement('select');
+        data.students.forEach((s, i) => {
+          const o = document.createElement('option');
+          o.value = i;
+          o.textContent = s.name + ' · ' + s.studentId;
+          sel.appendChild(o);
+        });
+        sel.disabled = !canEdit || !data.students.length;
+        pickLabel.appendChild(sel);
+        pick.appendChild(pickLabel);
+        const makeBtn = el('button', 'btn primary', 'make class rep');
+        makeBtn.type = 'button';
+        makeBtn.disabled = sel.disabled;
+        makeBtn.addEventListener('click', () => makeCr(c.id, sel.value));
+        pick.appendChild(makeBtn);
+        slot.appendChild(pick);
+
+        const contact = el('div', 'form-row');
+        contact.style.marginTop = '10px';
+        const phoneLabel = el('label', 'field');
+        phoneLabel.appendChild(el('span', '', 'CR phone'));
+        const phone = document.createElement('input');
+        phone.type = 'text';
+        phone.value = c.phone || '';
+        phone.disabled = !canEdit;
+        phoneLabel.appendChild(phone);
+        const emailLabel = el('label', 'field');
+        emailLabel.appendChild(el('span', '', 'CR email'));
+        const email = document.createElement('input');
+        email.type = 'text';
+        email.value = c.email || '';
+        email.disabled = !canEdit;
+        emailLabel.appendChild(email);
+        const saveBtn = el('button', 'btn primary', 'save contact');
+        saveBtn.type = 'button';
+        saveBtn.disabled = !canEdit || !c.name;
+        saveBtn.addEventListener('click', () => saveContact(c.id, phone.value, email.value));
+        contact.append(phoneLabel, emailLabel, saveBtn);
+        slot.appendChild(contact);
+
+        if (canEdit && c.name) {
+          const rm = el('button', 'btn', 'remove CR ' + c.id);
+          rm.type = 'button';
+          rm.style.marginTop = '10px';
+          rm.addEventListener('click', () => removeCr(c.id));
+          slot.appendChild(rm);
+        }
+        box.appendChild(slot);
       });
-      sel.disabled = !data.students.length;
-      $('makeCr').disabled = !data.students.length;
+    }
+
+    async function makeCr(id, index) {
+      if (role !== 'admin') return;
+      const s = data.students[Number(index)];
+      if (!s) return;
+      const c = data.crs.find(x => x.id === id) || {};
+      const { error } = await sb.from('class_rep').upsert({
+        id, name: s.name, student_id: s.studentId, phone: c.phone || null, email: c.email || null
+      });
+      if (error) return setStatus('crStatus', 'could not save: ' + error.message, 'err');
+      setStatus('crStatus', 'CR ' + id + ' is now ' + s.name + '.', 'ok');
+      await loadAll();
+    }
+
+    async function saveContact(id, phone, email) {
+      if (role !== 'admin') return;
+      const c = data.crs.find(x => x.id === id);
+      if (!c || !c.name) return setStatus('crStatus', 'choose a class representative first.', 'err');
+      const { error } = await sb.from('class_rep').upsert({
+        id, name: c.name, student_id: c.studentId, phone: phone.trim() || null, email: email.trim() || null
+      });
+      if (error) return setStatus('crStatus', 'could not save: ' + error.message, 'err');
+      setStatus('crStatus', 'contact saved.', 'ok');
+      await loadAll();
+    }
+
+    async function removeCr(id) {
+      if (role !== 'admin') return;
+      if (!confirm('Remove CR ' + id + '?')) return;
+      const { error } = await sb.from('class_rep').delete().eq('id', id);
+      if (error) return setStatus('crStatus', 'could not remove: ' + error.message, 'err');
+      setStatus('crStatus', 'CR ' + id + ' removed.', 'ok');
+      await loadAll();
     }
 
     function renderAccounts() {
@@ -733,27 +811,6 @@
     }
 
     /* ===== admin: class representative and accounts ===== */
-    $('makeCr').addEventListener('click', async () => {
-      if (role !== 'admin') return;
-      const s = data.students[Number($('crSel').value)];
-      if (!s) return;
-      const { error } = await sb.from('class_rep').upsert({
-        id: 1, name: s.name, student_id: s.studentId, phone: data.cr.phone || null, email: data.cr.email || null
-      });
-      if (error) return setStatus('crStatus', 'could not save: ' + error.message, 'err');
-      setStatus('crStatus', s.name + ' is now the class representative.', 'ok');
-      await loadAll();
-    });
-    $('saveCrContact').addEventListener('click', async () => {
-      if (role !== 'admin' || !data.cr.name) return setStatus('crStatus', 'choose the class representative first.', 'err');
-      const { error } = await sb.from('class_rep').upsert({
-        id: 1, name: data.cr.name, student_id: data.cr.studentId,
-        phone: $('crPhone').value.trim() || null, email: $('crEmail').value.trim() || null
-      });
-      if (error) return setStatus('crStatus', 'could not save: ' + error.message, 'err');
-      setStatus('crStatus', 'contact saved.', 'ok');
-      await loadAll();
-    });
     $('addAcc').addEventListener('click', async () => {
       if (role !== 'admin') return;
       const email = $('newAcc').value.trim();
@@ -886,7 +943,6 @@
     $('signInBtn').addEventListener('click', signIn);
     $('signOutBtn').addEventListener('click', signOut);
     $('driveConnect').addEventListener('click', connectDrive);
-    $('editCr').addEventListener('click', () => $('crPhone').focus());
 
     /* windows: maximise toggles full width; minimise un-maximises first, otherwise goes home; close goes home */
     document.querySelectorAll('.wbtns .max').forEach(b => {
